@@ -125,7 +125,7 @@ const CSS = `
   .risk-hour-time{font-size:9.5px;color:var(--secondary-text-color)}
   .risk-hour-value{font-size:13px;font-weight:650;margin-top:2px}
   .risk-hour-dot{width:6px;height:6px;margin:3px auto 0;border-radius:50%}
-  .risk-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}
+  .risk-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;margin-top:8px}
   .risk-metric{padding:9px 3px;border-radius:11px;background:var(--ha-card-background,var(--card-background-color));text-align:center;min-width:0}
   .risk-metric ha-icon{--mdc-icon-size:19px;margin-bottom:3px}
   .risk-metric-label{font-size:9.5px;color:var(--secondary-text-color)}
@@ -206,7 +206,8 @@ function frostTint(level, known = true) {
     "rgba(3,155,229,0.045)",
     "rgba(251,140,0,0.055)",
     "rgba(229,57,53,0.060)",
-  ][Math.max(0, Math.min(3, Number(level) || 0))];
+    "rgba(142,36,170,0.070)",
+  ][Math.max(0, Math.min(4, Number(level) || 0))];
 }
 
 function fireTint(value, known = true) {
@@ -1674,14 +1675,22 @@ export class WeatherCentralCard extends HTMLElement {
         tint: "rgba(229,57,53,0.11)",
         icon: "mdi:car-brake-alert",
       },
-    ][Math.max(0, Math.min(3, data.level))];
+      {
+        title: tr(language, "risk_very_high"),
+        text: tr(language, "frost_very_high_text"),
+        color: "#8e24aa",
+        tint: "rgba(142,36,170,0.13)",
+        icon: "mdi:alert-octagon",
+      },
+    ][Math.max(0, Math.min(4, data.level))];
 
     const riskVisual = (level) => [
       ["#43a047", "rgba(67,160,71,0.07)"],
       ["#039be5", "rgba(3,155,229,0.09)"],
       ["#fb8c00", "rgba(251,140,0,0.11)"],
       ["#e53935", "rgba(229,57,53,0.12)"],
-    ][Math.max(0, Math.min(3, level || 0))];
+      ["#8e24aa", "rgba(142,36,170,0.14)"],
+    ][Math.max(0, Math.min(4, level || 0))];
 
     const locale = language === "sv" ? "sv-SE" : "en-GB";
     const firstTime = data.first?.datetime
@@ -1697,6 +1706,10 @@ export class WeatherCentralCard extends HTMLElement {
       below_zero: tr(language, "frost_reason_below_zero"),
       cold_humid: tr(language, "frost_reason_cold_humid"),
       near_dewpoint: tr(language, "frost_reason_dewpoint"),
+      freezing_rain: tr(language, "frost_reason_freezing_rain"),
+      freezing_drizzle: tr(language, "frost_reason_freezing_drizzle"),
+      road_surface_freezing: tr(language, "frost_reason_road_surface"),
+      rain_after_freeze: tr(language, "frost_reason_rain_after_freeze"),
     };
 
     const timeline = data.timeline
@@ -1785,10 +1798,30 @@ export class WeatherCentralCard extends HTMLElement {
               : "–",
             data.maxIce > 0 ? "#e53935" : "#43a047"
           )}
+          ${Number.isFinite(data.roadTemp)
+            ? this._riskMetric(
+                "mdi:road-variant",
+                tr(language, "road_temperature"),
+                `${formatValue(data.roadTemp, 1)} °C`,
+                data.roadTemp <= 0.5
+                  ? "#e53935"
+                  : data.roadTemp <= 2
+                    ? "#fb8c00"
+                    : "#43a047"
+              )
+            : ""}
         </div>
 
         <div class="risk-foot">
-          ${esc(tr(language, "frost_disclaimer"))}
+          ${esc(tr(
+            language,
+            Number.isFinite(data.roadTemp)
+              ? "frost_disclaimer_with_road"
+              : "frost_disclaimer"
+          ))}
+          ${Number.isFinite(data.roadTemp) && data.roadTempSource
+            ? ` · ${esc(data.roadTempSource)}`
+            : ""}
         </div>
         ${this._extraMeta(data, language)}
       </div>
@@ -1950,6 +1983,7 @@ export class WeatherCentralCard extends HTMLElement {
       ["mdi:snowflake-thermometer", "risk_low"],
       ["mdi:snowflake-alert", "risk_elevated"],
       ["mdi:car-brake-alert", "risk_high"],
+      ["mdi:alert-octagon", "risk_very_high"],
     ];
     const frostInfo =
       frostLabels[data.frost.level] || frostLabels[0];
