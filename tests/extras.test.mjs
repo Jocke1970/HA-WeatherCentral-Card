@@ -328,3 +328,151 @@ test("one percent thunder risk is not treated as active", () => {
   assert.equal(risks.thunder.active, false);
 });
 
+test("SMHI freezing rain produces very high ice risk", () => {
+  const frost = deriveFrostRisk({
+    forecast: [
+      {
+        datetime: now,
+        temperature: 1.2,
+        precipitation: 0.2,
+        precipitation_probability: 80,
+        precipitation_category: 5,
+      },
+    ],
+    source: "SMHI Local",
+  });
+
+  assert.equal(frost.available, true);
+  assert.equal(frost.level, 4);
+  assert.equal(frost.first.reason, "freezing_rain");
+  assert.equal(frost.freezingHours, 1);
+});
+
+test("SMHI freezing drizzle produces very high ice risk", () => {
+  const frost = deriveFrostRisk({
+    forecast: [
+      {
+        datetime: now,
+        temperature: 0.8,
+        precipitation: 0.1,
+        precipitation_probability: 60,
+        precipitation_category: 6,
+      },
+    ],
+    source: "SMHI Local",
+  });
+
+  assert.equal(frost.level, 4);
+  assert.equal(frost.first.reason, "freezing_drizzle");
+});
+
+test("SMHI precipitation category overrides legacy Pirate frost source", () => {
+  const states = {};
+
+  for (let i = 1; i <= 6; i += 1) {
+    states[`sensor.pirateweather_temperature_${i}h`] =
+      state(5);
+    states[`sensor.pirateweather_dew_point_${i}h`] =
+      state(0);
+    states[`sensor.pirateweather_precip_intensity_${i}h`] =
+      state(0);
+    states[`sensor.pirateweather_ice_accumulation_${i}h`] =
+      state(0);
+  }
+
+  const frost = deriveFrostRisk(
+    {
+      forecast: [
+        {
+          datetime: now,
+          temperature: 1,
+          precipitation: 0.2,
+          precipitation_probability: 70,
+          precipitation_category: 5,
+        },
+      ],
+      source: "SMHI Local",
+    },
+    { states }
+  );
+
+  assert.equal(frost.level, 4);
+  assert.equal(frost.forecastSource, "SMHI Local");
+});
+
+test("dry SMHI pcat zero keeps richer legacy dew-point fallback", () => {
+  const states = {};
+
+  for (let i = 1; i <= 6; i += 1) {
+    states[`sensor.pirateweather_temperature_${i}h`] =
+      state(1);
+    states[`sensor.pirateweather_dew_point_${i}h`] =
+      state(1);
+    states[`sensor.pirateweather_precip_intensity_${i}h`] =
+      state(0);
+    states[`sensor.pirateweather_ice_accumulation_${i}h`] =
+      state(0);
+  }
+
+  const frost = deriveFrostRisk(
+    {
+      forecast: [
+        {
+          datetime: now,
+          temperature: 4,
+          precipitation: 0,
+          precipitation_category: 0,
+        },
+      ],
+      source: "SMHI Local",
+    },
+    { states }
+  );
+
+  assert.equal(frost.forecastSource, "Pirate Weather");
+  assert.equal(frost.level, 2);
+});
+
+test("configured cold road temperature raises near-term liquid-rain ice risk", () => {
+  const hass = {
+    states: {
+      "sensor.road_temperature": state(-0.4, {
+        unit_of_measurement: "°C",
+        friendly_name: "Trafikverket vägtemperatur",
+      }),
+    },
+  };
+
+  const risks = getRiskData(
+    hass,
+    {
+      road_temperature_entity:
+        "sensor.road_temperature",
+    },
+    {
+      forecast: [
+        {
+          datetime: now,
+          temperature: 1.5,
+          precipitation: 0.2,
+          precipitation_probability: 70,
+          precipitation_category: 3,
+        },
+      ],
+      source: "SMHI Local",
+      freshness: { status: "fresh" },
+    }
+  );
+
+  assert.equal(risks.frost.level, 3);
+  assert.equal(
+    risks.frost.first.reason,
+    "road_surface_freezing"
+  );
+  assert.equal(risks.frost.roadTemp, -0.4);
+  assert.equal(
+    risks.frost.roadTempEntity,
+    "sensor.road_temperature"
+  );
+});
+
