@@ -165,6 +165,8 @@ export function normalizeForecastEntry(
       numeric("precipitation_category"),
     precipitation_frozen_part:
       numeric("precipitation_frozen_part"),
+    probability_of_frozen_precipitation:
+      numeric("probability_of_frozen_precipitation"),
     humidity: numeric("humidity"),
     cloud_coverage: numeric("cloud_coverage"),
     pressure,
