@@ -89,7 +89,7 @@
   "risk_low": "Låg risk",
   "risk_elevated": "Förhöjd risk",
   "risk_high": "Hög risk",
-  "frost_ice": "Frost & halka",
+  "frost_ice": "Frost & is",
   "minimum": "Minimum",
   "thunder": "Åska",
   "fire_risk": "Brandrisk",
@@ -117,7 +117,7 @@
   "editor_moon": "Månfas",
   "editor_uv": "UV-index",
   "editor_aurora": "Norrsken",
-  "editor_frost": "Frost/halkrisk",
+  "editor_frost": "Frost/isrisk",
   "editor_fire": "Brandrisk",
   "editor_thunder": "Åskrisk",
   "editor_alerts_status": "SMHI varningsstatus",
@@ -182,5 +182,14 @@
   "open_full_alert": "Öppna hela varningen",
   "from": "Från",
   "to": "Till",
-  "until_further_notice": "Tills vidare"
+  "until_further_notice": "Tills vidare",
+  "risk_very_high": "Mycket hög risk",
+  "editor_road_temperature": "Vägtemperatur (valfri)",
+  "frost_very_high_text": "Underkyld nederbörd eller mycket stor risk för snabb isbildning",
+  "frost_reason_freezing_rain": "SMHI prognostiserar underkylt regn",
+  "frost_reason_freezing_drizzle": "SMHI prognostiserar underkylt duggregn",
+  "frost_reason_road_surface": "flytande nederbörd mot kall vägyta",
+  "frost_reason_rain_after_freeze": "regn efter flera timmar med minusgrader",
+  "road_temperature": "Vägtemp",
+  "frost_disclaimer_with_road": "Indikativ isrisk baserad på lufttemperatur, daggpunkt, nederbörd, nederbördstyp och aktuell vägtemperatur"
 }
