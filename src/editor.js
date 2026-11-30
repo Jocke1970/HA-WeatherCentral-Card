@@ -20,6 +20,7 @@ const EXTRA_FIELDS = [
   ["uv_entity", "editor_uv"],
   ["aurora_entity", "editor_aurora"],
   ["frost_risk_entity", "editor_frost"],
+  ["road_temperature_entity", "editor_road_temperature"],
   ["fire_risk_entity", "editor_fire"],
   ["thunder_risk_entity", "editor_thunder"],
   ["alerts_status_entity", "editor_alerts_status"],
