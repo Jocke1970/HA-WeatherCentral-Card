@@ -182,5 +182,14 @@
   "open_full_alert": "Open full warning",
   "from": "From",
   "to": "To",
-  "until_further_notice": "Until further notice"
+  "until_further_notice": "Until further notice",
+  "risk_very_high": "Very high risk",
+  "editor_road_temperature": "Road temperature (optional)",
+  "frost_very_high_text": "Freezing precipitation or very high risk of rapid ice formation",
+  "frost_reason_freezing_rain": "SMHI forecasts freezing rain",
+  "frost_reason_freezing_drizzle": "SMHI forecasts freezing drizzle",
+  "frost_reason_road_surface": "liquid precipitation on a cold road surface",
+  "frost_reason_rain_after_freeze": "rain after several hours below freezing",
+  "road_temperature": "Road temp",
+  "frost_disclaimer_with_road": "Indicative ice risk based on air temperature, dew point, precipitation, precipitation type and current road temperature"
 }
