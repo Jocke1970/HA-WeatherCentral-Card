@@ -42,7 +42,6 @@ const SOURCE_LABELS = {
   frost_risk_entity: "Weather Central",
   fire_risk_entity: "Brandrisk",
   thunder_risk_entity: "SMHI Local",
-  road_temperature_entity: "Vägtemperatur",
   alerts_status_entity: "SMHI",
   alerts_entity: "SMHI",
   aqi_entity: "Luftkvalitet",
@@ -492,9 +491,8 @@ export function deriveFrostRisk(
   const genericHasDirectPrecipType =
     generic.some(
       (entry) =>
-        Number.isFinite(entry.precipCategory) ||
-        Number.isFinite(entry.frozenPart) ||
-        Number.isFinite(entry.frozenProbability)
+        Number.isFinite(entry.precipCategory) &&
+        entry.precipCategory > 0
     );
 
   const sourceEntries =
