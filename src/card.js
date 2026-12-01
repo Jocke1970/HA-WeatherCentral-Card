@@ -2,6 +2,7 @@ import { PARAM_META, PARAMS, formatValue, windDirection } from "./core.js";
 import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
 import { ForecastSeriesManager } from "./forecast.js";
+import { BackendReader, backendMode, backendEntity } from "./backend.js";
 import {
   getSkyData,
   getRiskData,
@@ -10,7 +11,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.11.0b15";
+const VERSION = "2026.12.0-dev.1";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -321,6 +322,7 @@ export class WeatherCentralCard extends HTMLElement {
     this._hass = null;
     this._resolver = null;
     this._forecast = new ForecastSeriesManager(() => this._scheduleRender());
+    this._backend = null;
     this._scheduled = false;
 
     this.shadowRoot.addEventListener("click", (event) => {
@@ -374,8 +376,11 @@ export class WeatherCentralCard extends HTMLElement {
       ) ||
       "";
 
+    const snapshotId = backendEntity(hass, {}, "snapshot");
+    const hasBackend = Boolean(hass?.states?.[snapshotId]?.attributes?.source_order);
     return {
       type: "custom:weather-central-card",
+      data_mode: hasBackend ? "backend" : "legacy",
       weather_entity: weatherEntity,
       view: "overview",
       show_sources: true,
@@ -389,7 +394,7 @@ export class WeatherCentralCard extends HTMLElement {
       throw new Error("Invalid card configuration");
     }
 
-    if (!config.weather_entity) {
+    if (!backendMode(config) && !config.weather_entity) {
       throw new Error("weather_entity is required");
     }
 
@@ -409,11 +414,7 @@ export class WeatherCentralCard extends HTMLElement {
       ...config,
     };
 
-    if (this._resolver) {
-      this._resolver.update(this._hass, this._config);
-    }
-
-    this._forecast.update(this._hass, this._config);
+    this._syncDataReaders();
     this._updateForecastSubscriptions();
     this._scheduleRender();
   }
@@ -421,15 +422,30 @@ export class WeatherCentralCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
 
-    if (!this._resolver) {
-      this._resolver = new WeatherValueResolver(hass, this._config);
-    } else {
-      this._resolver.update(hass, this._config);
-    }
-
-    this._forecast.update(hass, this._config);
+    this._syncDataReaders();
     this._updateForecastSubscriptions();
     this._scheduleRender();
+  }
+
+  _syncDataReaders() {
+    if (backendMode(this._config)) {
+      if (!this._backend) {
+        this._forecast.disconnect();
+        this._backend = new BackendReader(this._hass, this._config);
+        this._resolver = this._forecast = this._backend;
+      } else {
+        this._backend.update(this._hass, this._config);
+      }
+      return;
+    }
+    if (this._backend) {
+      this._backend = null;
+      this._resolver = null;
+      this._forecast = new ForecastSeriesManager(() => this._scheduleRender());
+    }
+    if (!this._resolver) this._resolver = new WeatherValueResolver(this._hass, this._config);
+    else this._resolver.update(this._hass, this._config);
+    this._forecast.update(this._hass, this._config);
   }
 
   get hass() {
@@ -441,6 +457,7 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   _updateForecastSubscriptions() {
+    if (this._backend) return;
     const view = this._config.view || "overview";
     if (["temperature", "precipitation", "pressure", "risks"].includes(view)) {
       this._forecast.ensure("hourly");
@@ -586,6 +603,7 @@ export class WeatherCentralCard extends HTMLElement {
   ) {
     const resolved = this._resolver.resolve(param);
     if (resolved) return resolved;
+    if (this._backend) return null;
 
     if (param === "dew_point") {
       return this._derivedDewPoint(
@@ -625,7 +643,7 @@ export class WeatherCentralCard extends HTMLElement {
     const provider =
       this._resolver.baseProvider();
     const autoSummaryEntity =
-      provider.id === "pirateweather" &&
+      !this._backend && provider.id === "pirateweather" &&
       this._hass?.states?.[
         "sensor.pirateweather_daily_summary"
       ]
@@ -661,6 +679,24 @@ export class WeatherCentralCard extends HTMLElement {
     }
 
     const series = this._forecast.get("daily");
+    if (this._backend) {
+      const facts = series?.summaryFacts;
+      if (!facts) return null;
+      const locale = language === "sv" ? "sv-SE" : "en-GB";
+      const dayName = (raw) => new Date(raw).toLocaleDateString(locale, { weekday: "long" });
+      const parts = [];
+      if (facts.wet_days?.length) {
+        const names = facts.wet_days.map(dayName).join(", ");
+        parts.push(language === "sv" ? "Nederbörd väntas " + names + "." : "Precipitation expected " + names + ".");
+      } else if (facts.precipitation_known) {
+        parts.push(language === "sv" ? "Mestadels torrt de kommande dagarna." : "Mostly dry over the coming days.");
+      }
+      if (facts.highest && Number.isFinite(facts.highest.value)) {
+        const high = Math.round(facts.highest.value) + " °C " + dayName(facts.highest.datetime) + ".";
+        parts.push(language === "sv" ? "Högst omkring " + high : "High around " + high);
+      }
+      return parts.length ? { text: parts.join(" "), source: series.source, freshness: series.freshness, fallbackLevel: series.fallbackLevel } : null;
+    }
     const days = (series?.forecast || [])
       .slice(0, 7);
 
@@ -818,16 +854,15 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   _overview(language) {
-    const weatherState =
-      this._hass?.states?.[
-        this._config.weather_entity
-      ];
+    const weatherState = this._backend
+      ? this._backend.conditionState()
+      : this._hass?.states?.[this._config.weather_entity];
 
     if (!weatherState) {
       return `<div class="empty">${esc(
         tr(language, "no_data")
       )}: ${esc(
-        this._config.weather_entity
+        this._backend ? this._backend.entity("snapshot") : this._config.weather_entity
       )}</div>`;
     }
 
@@ -923,7 +958,7 @@ export class WeatherCentralCard extends HTMLElement {
       <div
         class="overview-hero"
         data-more-info="${esc(
-          this._config.weather_entity
+          this._backend ? (weatherState.entityId || this._backend.entity("snapshot")) : this._config.weather_entity
         )}"
       >
         <ha-icon
@@ -1684,7 +1719,7 @@ export class WeatherCentralCard extends HTMLElement {
       },
     ][Math.max(0, Math.min(4, data.level))];
 
-    const riskVisual = (level) => [
+    const riskVisual = (level) => level == null ? ["#78909c", "rgba(120,144,156,0.10)"] : [
       ["#43a047", "rgba(67,160,71,0.07)"],
       ["#039be5", "rgba(3,155,229,0.09)"],
       ["#fb8c00", "rgba(251,140,0,0.11)"],
@@ -1742,7 +1777,7 @@ export class WeatherCentralCard extends HTMLElement {
             : "#039be5";
 
     const rainUnit =
-      data.forecastSourceKind === "legacy_hourly"
+      ["legacy_hourly", "provider_hourly_sensors"].includes(data.forecastSourceKind)
         ? "mm/h"
         : "mm";
 
@@ -1794,7 +1829,7 @@ export class WeatherCentralCard extends HTMLElement {
             "mdi:snowflake-alert",
             tr(language, "ice_forecast"),
             Number.isFinite(data.maxIce)
-              ? `${formatValue(data.maxIce, 2)} cm`
+              ? `${formatValue(data.maxIce, 2)} ${data.iceUnit || "cm"}`
               : "–",
             data.maxIce > 0 ? "#e53935" : "#43a047"
           )}
@@ -1975,7 +2010,8 @@ export class WeatherCentralCard extends HTMLElement {
     const data = getRiskData(
       this._hass,
       this._config,
-      hourly
+      hourly,
+      this._backend ? this._backend.frost() : null
     );
 
     const frostLabels = [
@@ -1986,7 +2022,7 @@ export class WeatherCentralCard extends HTMLElement {
       ["mdi:alert-octagon", "risk_very_high"],
     ];
     const frostInfo =
-      frostLabels[data.frost.level] || frostLabels[0];
+      data.frost.available ? (frostLabels[data.frost.level] || frostLabels[0]) : ["mdi:help-circle-outline", "missing"];
 
     const frostKnown = data.frost.available === true;
     const fireKnown = data.fire.available === true;
@@ -2429,7 +2465,7 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   _comparison(language) {
-    const data = getComparisonData(
+    const data = this._backend ? this._backend.comparison() : getComparisonData(
       this._hass,
       this._config
     );
@@ -2551,7 +2587,7 @@ export class WeatherCentralCard extends HTMLElement {
   _render() {
     if (
       !this._hass ||
-      !this._config?.weather_entity ||
+      (!backendMode(this._config) && !this._config?.weather_entity) ||
       !this._resolver
     ) {
       return;

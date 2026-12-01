@@ -626,7 +626,8 @@ function legacyFireForecast(hass) {
 export function getRiskData(
   hass,
   config,
-  hourlyForecast
+  hourlyForecast,
+  backendFrost = null
 ) {
   const frostEntity = extraEntity(
     hass,
@@ -662,7 +663,7 @@ export function getRiskData(
         )
       : null;
 
-  const frost =
+  const frost = backendFrost ||
     deriveFrostRisk(
       hourlyForecast,
       hass,
@@ -679,6 +680,7 @@ export function getRiskData(
   const explicitFrostLevel =
     Number(frostState?.attributes?.max_risk);
 
+  if (!backendFrost) {
   if (Number.isFinite(explicitFrostLevel)) {
     frost.available = true;
     frost.level = Math.max(
@@ -702,6 +704,8 @@ export function getRiskData(
     frost.level === 0
   ) {
     frost.level = 1;
+  }
+
   }
 
   const fireState =
@@ -772,7 +776,7 @@ export function getRiskData(
     forecastThunderAvailable;
 
   return {
-    frost: {
+    frost: backendFrost || {
       ...frost,
       entityId: frostEntity,
       active: frost.available && frost.level > 0,

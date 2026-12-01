@@ -77,3 +77,6 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the locked v1 design contract and [
 ## External modules
 
 Weather Central Card can auto-detect the entities used by the original Weather Central dashboard for Sun/Moon, OpenUV, aurora, SMHI alerts and Stockholm Södermalm air quality. Every external source can be overridden from the visual editor. Missing data remains unknown and is never converted to a safe/zero state.
+
+## Python backend mode (dev)
+Existing configurations remain in legacy mode. For the new [WeatherCentral integration](https://github.com/Jocke1970/HA-WeatherCentral) (development version 2026.12.0-dev.5 or later), choose WeatherCentral (Python) in the visual editor or set `data_mode: backend`. The usual `view`, appearance and extra-source settings are unchanged. Weather sources, fallback, overrides and road temperature are configured in the integration. Backend snapshot, hourly, daily and frost entities are detected automatically; optional `backend_snapshot_entity`, `backend_hourly_entity`, `backend_daily_entity`, `backend_frost_entity` override detection. Missing backend data does not silently activate legacy weather calculations. Sky, fire, thunder, alerts and air quality still use existing separate optional adapters. Not released or runtime-tested yet.

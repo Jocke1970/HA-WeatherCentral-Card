@@ -79,3 +79,5 @@ Profiles define provider detection, richer entities, capabilities and freshness 
 Implemented views: `overview`, `temperature`, `precipitation` (12-hour forecast view), `forecast`, `wind`, `pressure`, `sky`, `risks`, `alerts`, `air_quality`, `comparison`, `diagnostics`.
 
 Cycling weather stays outside Weather Central Card because it consumes weather data rather than supplying weather data.
+## Dev card bridge
+`data_mode: backend` selects the backend-only weather reader for current values, forecasts, frost and comparison. Existing config defaults to legacy. The bridge only maps data shapes and renders summary facts; it does not calculate frost or consensus. Other optional extra adapters are unchanged and will be reviewed separately.

@@ -1,5 +1,6 @@
 import { languageFor, tr } from "./i18n.js";
 import { EXTRA_DEFAULTS } from "./extras.js";
+import { backendMode } from "./backend.js";
 
 const EDITOR_PARAMS = [
   "temperature",
@@ -219,6 +220,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
     }
 
     this._setField(field, element.value);
+    if (field === "data_mode") this._render();
   }
 
   _onValueChanged(event) {
@@ -257,6 +259,8 @@ export class WeatherCentralCardEditor extends HTMLElement {
           field.startsWith("fallback_weather")
         ) {
           picker.includeDomains = ["weather"];
+        } else if (field.startsWith("backend_")) {
+          picker.includeDomains = ["sensor"];
         }
       });
   }
@@ -264,6 +268,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
   _render() {
     const language = languageFor(this._hass);
     const config = this._config || {};
+    const backend = backendMode(config);
 
     const metricOptions = [
       "humidity",
@@ -310,7 +315,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
         </div>
       `).join("");
 
-    const extras = EXTRA_FIELDS.map(([field, labelKey]) => {
+    const extras = EXTRA_FIELDS.filter(([field]) => !backend || !["frost_risk_entity", "road_temperature_entity"].includes(field)).map(([field, labelKey]) => {
       const configured = config[field];
       const fallback = EXTRA_DEFAULTS[field];
       const autoValue =
@@ -372,15 +377,21 @@ export class WeatherCentralCardEditor extends HTMLElement {
       <style>${CSS}</style>
       <div class="wrap">
         <div class="row">
-          <label>${tr(
-            language,
-            "editor_weather"
-          )}</label>
-          ${this._picker(
-            "weather_entity",
-            config.weather_entity
-          )}
+          <label>${language === "sv" ? "Datakälla" : "Data mode"}</label>
+          <select data-field="data_mode">
+            <option value="legacy" ${!backend ? "selected" : ""}>${language === "sv" ? "Befintlig konfiguration" : "Legacy configuration"}</option>
+            <option value="backend" ${backend ? "selected" : ""}>WeatherCentral (Python)</option>
+          </select>
         </div>
+        ${backend ? `
+          <div class="hint">${language === "sv" ? "Välj väderkällor och vägtemperatur i integrationen. Entiteter identifieras automatiskt; välj endast manuellt vid behov." : "Configure weather sources and road temperature in the integration. Entities are detected automatically; select manually only if needed."}</div>
+          <details><summary>${language === "sv" ? "Backend-entiteter (valfritt)" : "Backend entities (optional)"}</summary>
+          ${["snapshot","hourly","daily","frost"].map(kind => `<div class="row"><label>${kind}</label>${this._picker("backend_" + kind + "_entity", config["backend_" + kind + "_entity"])}</div>`).join("")}
+          </details>
+        ` : `<div class="row">
+          <label>${tr(language, "editor_weather")}</label>
+          ${this._picker("weather_entity", config.weather_entity)}
+        </div>`}
 
         <details>
           <summary>${tr(
@@ -466,14 +477,14 @@ export class WeatherCentralCardEditor extends HTMLElement {
           >
         </div>
 
-        <div class="toggle">
+        ${backend ? "" : `        <div class="toggle">
           <span>${tr(language, "editor_fallbacks")}</span>
           <input
             data-field="use_fallbacks"
             type="checkbox"
             ${config.use_fallbacks !== false ? "checked" : ""}
           >
-        </div>
+        </div>`}
 
         <div class="toggle">
           <span>${tr(language, "editor_dynamic_backgrounds")}</span>
@@ -484,7 +495,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
           >
         </div>
 
-        <div class="cols">
+        ${backend ? "" : `        <div class="cols">
           <div class="row">
             <label>${tr(
               language,
@@ -518,7 +529,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
             "editor_hint"
           )}</div>
           ${advanced}
-        </details>
+        </details>`}
 
         <details>
           <summary>${tr(
