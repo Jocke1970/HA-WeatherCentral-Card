@@ -1,5 +1,32 @@
 # Weather Central Card – v1 architecture
 
+## Planned Python backend migration (development only)
+
+The v1 contract below describes the current implementation until the new backend is verified. Preserve the existing card layout, views, resource URL and visual behavior wherever possible. Do not remove the working JS data path or legacy HA entities prematurely.
+
+- Select one to three installed Home Assistant weather sources in the backend configuration, with an explicit priority order. No provider is mandatory. Discover available entities/integration metadata rather than relying on local entity names; generic weather entities work with their available capabilities.
+- Python owns normalization, data quality/freshness, source resolution, forecast selection, optional consensus, comparison and risk calculations. The card consumes backend data and provenance; rendering, interactions and graph presentation remain in JS.
+- Preserve explicit parameter overrides, source labels, whole-series forecast selection, missing-vs-zero semantics and recovery grace behavior. Consensus remains opt-in and does not count correlated model sources as independent votes.
+- Road temperature, other local observations and weather-station sensors are optional supplemental inputs, not weather-source slots. Swedish Trafikverket data is supplied by a separate integration; the core backend consumes generic sensor values without a country-specific dependency.
+- Preserve existing Frost & ice risk regression behavior, including freezing precipitation categories and optional road temperature. Missing inputs remain distinguishable from measured zero.
+
+### Legacy retirement inventory
+
+In `Jocke1970/HA_Garaget` (`dev`):
+
+| File | Migration action |
+| --- | --- |
+| `homeassistant/templates/weather_compare.yaml` | Superseded v1 comparison; check installed dashboard and automation consumers before removal. |
+| `homeassistant/templates/weather_comparison_v2.yaml` | Keep current sampling until equivalent backend entities and history strategy are verified. |
+| `homeassistant/packages/weather_consensus.yaml` | Replace experimental fixed five-source consensus with opt-in selected-source logic; retire after migration. |
+| `homeassistant/templates/frost_halka_relevant.yaml` | Replace legacy Pirate-specific risk calculation after checking consumers and verifying Python risk parity. |
+| `homeassistant/template_sensors/weather_home_forecast_daily.yaml` | Check inclusion and consumers before removal; do not assume unused. |
+| `docs/weather-comparison-v2.md` | Retain historical measurement documentation; update migration status as appropriate. |
+
+In this card repository, migrate data logic from `src/core.js`, `src/providers.js`, `src/resolver.js`, `src/forecast.js` and the calculation portions of `src/extras.js` selectively. Preserve rendering code and use existing JS regression tests as migration fixtures before removing legacy data paths. Adapt `src/card.js` and `src/editor.js` to consume/configure the backend rather than redesigning them.
+
+Validate source selection (1/2/3 sources), missing/stale readings, units, provenance, correlated sources, forecast series, Frost & ice, existing card views and installed HA consumers before deleting legacy YAML. No beta or main release until the migration is verified.
+
 ## Core contract
 
 One Home Assistant `weather.*` entity defines the base weather/provider context. Current values are then resolved parameter by parameter.
