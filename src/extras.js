@@ -16,6 +16,7 @@ export const EXTRA_DEFAULTS = {
   frost_risk_entity: "binary_sensor.frost_halka_relevant",
   fire_risk_entity: "binary_sensor.brandrisk_relevant",
   thunder_risk_entity: "sensor.smhi_local_askrisk_nu",
+  road_temperature_entity: null,
   alerts_status_entity:
     "binary_sensor.smhi_alerts_active_stockholms_lan",
   alerts_entity: "sensor.smhi_alerts_stockholms_lan",
@@ -306,8 +307,9 @@ function legacyFrostEntries(hass) {
 function genericFrostEntries(hourlyForecast) {
   return (hourlyForecast?.forecast || [])
     .slice(0, 12)
-    .map((entry) => ({
+    .map((entry, index) => ({
       datetime: entry.datetime,
+      hourIndex: index,
       temp: Number.isFinite(entry.temperature)
         ? entry.temperature
         : null,
@@ -317,6 +319,26 @@ function genericFrostEntries(hourlyForecast) {
       precip: Number.isFinite(entry.precipitation)
         ? entry.precipitation
         : 0,
+      precipProbability:
+        Number.isFinite(
+          entry.precipitation_probability
+        )
+          ? entry.precipitation_probability
+          : null,
+      precipCategory:
+        Number.isFinite(entry.precipitation_category)
+          ? entry.precipitation_category
+          : null,
+      frozenPart:
+        Number.isFinite(entry.precipitation_frozen_part)
+          ? entry.precipitation_frozen_part
+          : null,
+      frozenProbability:
+        Number.isFinite(
+          entry.probability_of_frozen_precipitation
+        )
+          ? entry.probability_of_frozen_precipitation
+          : null,
       ice: 0,
       precipType: String(entry.condition || "")
         .toLowerCase(),
@@ -325,7 +347,12 @@ function genericFrostEntries(hourlyForecast) {
     }));
 }
 
-function frostRiskForEntry(entry) {
+function frostRiskForEntry(
+  entry,
+  index,
+  entries,
+  roadTemp
+) {
   const temp = entry.temp;
 
   if (!Number.isFinite(temp)) {
@@ -342,6 +369,11 @@ function frostRiskForEntry(entry) {
       ? temp - entry.dew
       : null;
 
+  const category =
+    Number.isFinite(entry.precipCategory)
+      ? Number(entry.precipCategory)
+      : null;
+
   const wetType = [
     "rain",
     "rainy",
@@ -352,12 +384,65 @@ function frostRiskForEntry(entry) {
     "snowy-rainy",
   ].includes(entry.precipType);
 
+  const liquidCategory =
+    category !== null &&
+    [3, 4, 5, 6, 8, 9].includes(category);
+
+  const freezingCategory =
+    category === 5 || category === 6;
+
+  const precipLikely =
+    entry.precip > 0 ||
+    (
+      Number.isFinite(entry.precipProbability) &&
+      entry.precipProbability >= 20
+    ) ||
+    wetType;
+
+  const precipStrong =
+    entry.precip >= 0.1 ||
+    (
+      Number.isFinite(entry.precipProbability) &&
+      entry.precipProbability >= 50
+    );
+
+  const priorColdHours = entries
+    .slice(Math.max(0, index - 4), index)
+    .filter(
+      (candidate) =>
+        Number.isFinite(candidate.temp) &&
+        candidate.temp <= 0
+    ).length;
+
   let risk = 0;
   let reason = "";
 
-  if (entry.ice > 0) {
+  if (freezingCategory) {
+    risk = precipStrong ? 4 : precipLikely ? 3 : 2;
+    reason =
+      category === 5
+        ? "freezing_rain"
+        : "freezing_drizzle";
+  } else if (entry.ice > 0) {
     risk = 3;
     reason = "ice_forecast";
+  } else if (
+    Number.isFinite(roadTemp) &&
+    roadTemp <= 0.5 &&
+    liquidCategory &&
+    precipLikely &&
+    index <= 2
+  ) {
+    risk = 3;
+    reason = "road_surface_freezing";
+  } else if (
+    priorColdHours >= 2 &&
+    liquidCategory &&
+    precipLikely &&
+    temp <= 2.5
+  ) {
+    risk = 3;
+    reason = "rain_after_freeze";
   } else if (
     temp <= 0.5 &&
     (entry.precip > 0 || wetType)
@@ -395,18 +480,43 @@ function frostRiskForEntry(entry) {
 
 export function deriveFrostRisk(
   hourlyForecast,
-  hass = null
+  hass = null,
+  options = {}
 ) {
   const legacy =
     hass ? legacyFrostEntries(hass) : [];
+  const generic =
+    genericFrostEntries(hourlyForecast);
+
+  const genericHasDirectPrecipType =
+    generic.some(
+      (entry) =>
+        Number.isFinite(entry.precipCategory) &&
+        entry.precipCategory > 0
+    );
 
   const sourceEntries =
-    legacy.length >= 6
-      ? legacy
-      : genericFrostEntries(hourlyForecast);
+    genericHasDirectPrecipType
+      ? generic
+      : legacy.length >= 6
+        ? legacy
+        : generic;
+
+  const roadTemp =
+    Number.isFinite(options.roadTemp)
+      ? options.roadTemp
+      : null;
 
   const timeline =
-    sourceEntries.map(frostRiskForEntry);
+    sourceEntries.map(
+      (entry, index) =>
+        frostRiskForEntry(
+          entry,
+          index,
+          sourceEntries,
+          roadTemp
+        )
+    );
 
   const available = timeline.some(
     (entry) => Number.isFinite(entry.temp)
@@ -429,6 +539,12 @@ export function deriveFrostRisk(
   const spreads = finite("spread");
   const rain = finite("precip");
   const ice = finite("ice");
+  const freezingHours =
+    timeline.filter(
+      (entry) =>
+        entry.precipCategory === 5 ||
+        entry.precipCategory === 6
+    ).length;
 
   return {
     available,
@@ -442,6 +558,8 @@ export function deriveFrostRisk(
       rain.length ? Math.max(...rain) : null,
     maxIce:
       ice.length ? Math.max(...ice) : null,
+    freezingHours,
+    roadTemp,
     timeline,
     forecastSource:
       timeline[0]?.source ||
@@ -508,7 +626,8 @@ function legacyFireForecast(hass) {
 export function getRiskData(
   hass,
   config,
-  hourlyForecast
+  hourlyForecast,
+  backendFrost = null
 ) {
   const frostEntity = extraEntity(
     hass,
@@ -525,9 +644,31 @@ export function getRiskData(
     config,
     "thunder_risk_entity"
   );
+  const roadTempEntity = extraEntity(
+    hass,
+    config,
+    "road_temperature_entity"
+  );
 
-  const frost =
-    deriveFrostRisk(hourlyForecast, hass);
+  const roadTempState =
+    roadTempEntity
+      ? hass?.states?.[roadTempEntity]
+      : null;
+  const roadTemp =
+    validState(roadTempState)
+      ? normalize(
+          "temperature",
+          roadTempState.state,
+          roadTempState.attributes?.unit_of_measurement
+        )
+      : null;
+
+  const frost = backendFrost ||
+    deriveFrostRisk(
+      hourlyForecast,
+      hass,
+      { roadTemp }
+    );
 
   const frostState =
     frostEntity
@@ -539,13 +680,14 @@ export function getRiskData(
   const explicitFrostLevel =
     Number(frostState?.attributes?.max_risk);
 
+  if (!backendFrost) {
   if (Number.isFinite(explicitFrostLevel)) {
     frost.available = true;
     frost.level = Math.max(
       frost.level,
       Math.max(
         0,
-        Math.min(3, explicitFrostLevel)
+        Math.min(4, explicitFrostLevel)
       )
     );
   } else if (
@@ -562,6 +704,8 @@ export function getRiskData(
     frost.level === 0
   ) {
     frost.level = 1;
+  }
+
   }
 
   const fireState =
@@ -632,7 +776,7 @@ export function getRiskData(
     forecastThunderAvailable;
 
   return {
-    frost: {
+    frost: backendFrost || {
       ...frost,
       entityId: frostEntity,
       active: frost.available && frost.level > 0,
@@ -659,6 +803,22 @@ export function getRiskData(
                 180
               )
             : { status: "unknown" },
+      roadTempEntity,
+      roadTempSource: roadTempEntity
+        ? extraSourceLabel(
+            hass,
+            config,
+            "road_temperature_entity"
+          )
+        : "",
+      roadTempFreshness: roadTempEntity
+        ? entityFreshness(
+            hass,
+            roadTempEntity,
+            30,
+            120
+          )
+        : { status: "unknown" },
     },
     fire: {
       entityId: fireEntity,

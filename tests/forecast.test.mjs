@@ -206,11 +206,16 @@ test("forecast normalization preserves SMHI precipitation metadata", () => {
       precipitation_probability: 30,
       precipitation_category: 1,
       precipitation_frozen_part: 100,
+      probability_of_frozen_precipitation: 85,
     }
   );
 
   assert.ok(entry);
   assert.equal(entry.precipitation_category, 1);
   assert.equal(entry.precipitation_frozen_part, 100);
+  assert.equal(
+    entry.probability_of_frozen_precipitation,
+    85
+  );
 });
 

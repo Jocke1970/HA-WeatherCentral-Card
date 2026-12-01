@@ -1,79 +1,40 @@
 # HA-WeatherCentral-Card
 
-A provider-aware Home Assistant Lovelace weather card with multiple views, visual editing, per-parameter fallbacks, source provenance and freshness indicators.
+Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-> **Current beta:** `2026.11.0b1` is available on the `beta` branch for visual Home Assistant testing. Stable `main` is intentionally untouched.
+**2026.12.0b1 — experimental coordinated beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Stable main remains unchanged.
 
-## Core idea
+## Install / update
 
-Choose one Home Assistant `weather.*` entity as the base provider. Weather Central Card enriches each displayed parameter from provider-specific sensors, optional Weather Consensus sensors, custom entities and explicit fallback providers.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b1`. Install matching WeatherCentral Integration beta separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
-Missing data is never interpreted as zero. Every resolved value keeps its actual source and freshness. Forecast fallback is done provider-by-provider as a complete series; hours from different providers are never spliced together.
-
-## 2026.11.0b1 scope
-
-- Visual editor
-- SMHI Local provider profile
-- Generic Home Assistant `weather.*` support
-- Per-parameter primary/fallback entities
-- Optional fallback weather integrations
-- Central unit normalization
-- Provenance labels per value and forecast series
-- Freshness dots: green / yellow / red / grey
-- Recovery grace to reduce provider flapping
-- Whole-series hourly/daily forecast fallback
-- Swedish and English translation sources
-- CI regression tests and verified single-file bundle
-
-### Views
-
-- Overview
-- Temperature · next 12 hours
-- Precipitation · next 12 hours
-- 7-day forecast
-- Wind & air
-- Pressure
-- Diagnostics
-
-## Basic configuration
+Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
 ```yaml
 type: custom:weather-central-card
-weather_entity: weather.smhi_local
+data_mode: backend
 view: overview
-show_sources: true
-show_freshness: true
-use_fallbacks: true
 ```
 
-The visual editor can select a base weather entity, fallback weather entities, and advanced per-parameter primary/fallback entities.
+Choose **WeatherCentral (Python)** in the visual editor. The integration owns weather sources, fallback, overrides, consensus and road temperature. The card detects the snapshot, hourly forecast, daily forecast and frost entities; optional `backend_snapshot_entity`, `backend_hourly_entity`, `backend_daily_entity`, `backend_frost_entity` select explicitly if renamed or ambiguous.
 
-## Freshness
+## Views
 
-Each resolved value keeps its actual source and freshness:
+`overview`, `temperature`, `precipitation` (12-hour forecast), `forecast`, `wind`, `pressure`, `sky`, `risks`, `alerts`, `air_quality`, `comparison`, `diagnostics`.
 
-- green — fresh
-- yellow — aging but usable
-- red — stale
-- grey — freshness cannot be determined
+The card consumes backend current values, forecasts, frost risk and comparison/consensus. Sky, fire and thunder risk, alerts and air quality retain existing optional external adapters. Their entities can still be selected in the editor.
 
-SMHI Local forecast freshness uses forecast metadata rather than treating a recently re-reported cached value as a fresh model run.
+## Legacy mode and rollback
 
-## Beta status
+```yaml
+type: custom:weather-central-card
+data_mode: legacy
+weather_entity: weather.smhi_local
+view: overview
+```
 
-`2026.11.0b1` intentionally focuses on the core weather/provider architecture and visual inspection in real Home Assistant.
+Use the existing base weather entity and per-card configuration. No existing YAML or statistics should be removed until the new integration, card and history sensors have been verified in HA. Missing backend values never silently trigger legacy calculations.
 
-Planned later beta views include Sky, Risks, Alerts, Air quality and Provider comparison. Pressure forecast trend also remains to be added.
+## Development
 
-## Branches
-
-- `dev` — active development
-- `beta` — testable beta builds
-- `main` — stable releases only
-
-See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the locked v1 design contract and [`CHANGELOG.md`](CHANGELOG.md) for release notes.
-
-
-## External modules
-
-Weather Central Card can auto-detect the entities used by the original Weather Central dashboard for Sun/Moon, OpenUV, aurora, SMHI alerts and Stockholm Södermalm air quality. Every external source can be overridden from the visual editor. Missing data remains unknown and is never converted to a safe/zero state.
+`dev` → `beta` → `main`. CI tests and builds the single-file card; the release workflow publishes a prerelease asset. Full HA visual testing is pending. See [architecture](ARCHITECTURE.md), [changelog](CHANGELOG.md) and [migration checklist](https://github.com/Jocke1970/HA_Garaget/blob/dev/docs/weathercentral-migration.md).
