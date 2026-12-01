@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026.12.0b1
+
+First coordinated beta with the [WeatherCentral Python integration](https://github.com/Jocke1970/HA-WeatherCentral).
+
+- Optional backend mode reads normalized current weather, hourly/daily forecasts, frost and ice risk, comparison, and consensus from HA entities.
+- Configure 1–3 sources, optional road temperature, fallback, and overrides once in the integration rather than in every card.
+- Existing dashboards remain in legacy mode until explicitly switched.
+- Visual editor supports backend mode and optional entity overrides; automatic discovery of standard backend entities.
+- No silent fallback to legacy weather data when backend data is unavailable. Unknown frost risk remains unknown.
+- Existing views, rendering and external adapters retained. Sky, warnings, fire/thunder and air-quality adapters remain separate.
+- Requires matching integration beta for Python mode; full HA visual and provider-specific runtime verification is pending.
+
+Keep existing YAML, history and legacy cards during parallel testing.
+
 ## 2026.11.0b15
 
 Clickable SMHI warning details.

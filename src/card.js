@@ -11,7 +11,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0-dev.1";
+const VERSION = "2026.12.0b1";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
