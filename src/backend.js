@@ -51,7 +51,7 @@ export class BackendReader {
     if (!Number.isFinite(item?.value)) return null;
     return {
       param, value: item.value, entityId: item.source_entity,
-      source: item.source_label || item.source_entity || "WeatherCentral",
+      source: (["weather","provider","derived"].includes(item.role) && item.provider_id && Object.values(this.snapshot()?.providers || {}).find(p => p.id === item.provider_id)?.label) || item.source_label || item.source_entity || "WeatherCentral",
       sourceId: item.provider_id || "backend", role: item.role,
       fallbackLevel: item.fallback_level ?? 0,
       freshness: freshness(item.freshness, item.age_minutes, item.updated),

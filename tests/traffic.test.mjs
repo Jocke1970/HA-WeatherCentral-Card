@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {discoverStations,readTimes,readState,TrafficReader,FIELDS} from "../src/traffic.js";
+const entry=(id,key,more={})=>({platform:"trafikverket_weatherstation",config_entry_id:id,device_id:id,entity_id:"sensor.renamed_"+id+"_"+key,unique_id:id+"_"+key,...more});
+const devices=[{id:"b",name:"B"},{id:"a",name:"A",name_by_user:"Station A"}];
+test("groups stations, ignores disabled and other domains, includes new native fields",()=>{
+  const stations=discoverStations([entry("a","road_temp"),entry("a","air_temp"),entry("b","road_temp"),entry("a","new_field"),entry("a","road_ice_depth",{disabled_by:"user"}),entry("b","air_temp",{platform:"other"})],devices);
+  assert.deepEqual(stations.map(s=>s.name),["B","Station A"]);
+  const a=stations.find(s=>s.id==="a");
+  assert.equal(a.fields.road_temp,"sensor.renamed_a_road_temp");
+  assert.equal(a.fields.road_ice_depth,undefined);
+  assert.equal(a.fields["extra:sensor.renamed_a_new_field"],"sensor.renamed_a_new_field");
+  assert.equal(stations.find(s=>s.id==="b").fields.air_temp,undefined);
+});
+test("all known measurements and both timestamps discovered",()=>{
+  const keys=[...FIELDS.map(([k])=>k),"measure_time","modified_time"];
+  const [s]=discoverStations(keys.map(k=>entry("a",k)),devices);
+  assert.equal(Object.keys(s.fields).length,17);
+});
+test("measurement and modification timestamps stay separate",()=>{
+  const [s]=discoverStations([entry("a","road_temp"),entry("a","measure_time"),entry("a","modified_time")],devices);
+  const now=Date.parse("2026-12-02T18:00:00Z");
+  const hass={states:{[s.fields.measure_time]:{state:"2026-12-02T16:00:00Z"},[s.fields.modified_time]:{state:"2026-12-02T17:59:00Z"},[s.fields.road_temp]:{state:"0",last_updated:"2026-12-02T17:58:00Z"}}};
+  const t=readTimes(s,hass,now);
+  assert.equal(t.status,"stale"); assert.equal(t.basis,"measurement"); assert.notEqual(t.measured,t.modified);
+  assert.equal(readState(hass,s.fields.road_temp).state,"0");
+  delete hass.states[s.fields.measure_time];
+  assert.equal(readTimes(s,hass,now).basis,"modified");
+  delete hass.states[s.fields.modified_time];
+  assert.equal(readTimes(s,hass,now).basis,"ha_update");
+  assert.equal(readTimes(s,{},now).status,"unknown");
+});
+test("refresh discovers added stations, reports failures and throttles",async()=>{
+  let entities=[entry("a","road_temp")],calls=0;
+  const hass={callWS:async ({type})=>{calls++;return type.includes("entity_registry")?entities:devices}};
+  const r=new TrafficReader(()=>{});
+  await r.refresh(hass,0); assert.equal(r.stations.length,1);
+  entities.push(entry("b","road_temp"));
+  await r.refresh(hass,1000); assert.equal(calls,2);
+  await r.refresh(hass,60000); assert.equal(r.stations.length,2);
+  await r.refresh({callWS:async()=>{throw Error("no access")}},120000);
+  assert.equal(r.status,"error");r.disconnect();assert.equal(r.status,"idle");
+});
