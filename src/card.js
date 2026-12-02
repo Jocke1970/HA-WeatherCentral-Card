@@ -3,7 +3,7 @@ import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
 import { ForecastSeriesManager } from "./forecast.js";
 import { BackendReader, backendMode, backendEntity } from "./backend.js";
-import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes } from "./traffic.js";
+import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes, windBearing, trafficTemperatureVisual } from "./traffic.js";
 import {
   getSkyData,
   getRiskData,
@@ -35,12 +35,12 @@ const ICONS = {
 const CSS = `
   .day-condition{font-size:10px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;min-height:12px;margin:2px 0 4px}
 
-  .traffic-station{border-top:1px solid var(--divider-color);padding:12px 0;margin-top:8px}
-  .traffic-station-name{font-size:14px;font-weight:650;overflow-wrap:anywhere;margin-bottom:8px}
-  .traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  .traffic-tile{padding:9px 7px;text-align:center;border-radius:11px}
-  .traffic-tile .tile-head{justify-content:center;white-space:normal;overflow-wrap:anywhere}
-  .traffic-tile .tile-value{font-size:16px;white-space:normal;overflow-wrap:anywhere}
+  .traffic-station{border-top:1px solid var(--divider-color);padding:8px 0 6px;margin-top:5px}
+  .traffic-station-name{font-size:13px;font-weight:650;overflow-wrap:anywhere;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .traffic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(103px,100%),1fr));gap:5px}
+  .tile.traffic-tile{padding:6px 4px;text-align:center;border-radius:9px;min-height:0}
+  .traffic-tile .tile-head{justify-content:center;white-space:normal;overflow-wrap:anywhere;gap:3px;font-size:10px;line-height:1.15}.traffic-tile .tile-head ha-icon{--mdc-icon-size:15px}
+  .traffic-tile .tile-value{font-size:14px;white-space:normal;overflow-wrap:anywhere;margin-top:3px;line-height:1.2}.traffic-compass{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border:1px solid var(--divider-color);border-radius:50%;width:21px;height:21px;margin-right:4px;color:var(--primary-color)}.traffic-compass ha-icon{--mdc-icon-size:16px}
   .traffic-meta{font-size:10px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px;margin-top:5px}
   .traffic-attribution{font-size:10px;text-align:right;color:var(--secondary-text-color);margin-top:8px}
 
@@ -2626,12 +2626,13 @@ export class WeatherCentralCard extends HTMLElement {
           const key="traffic_precip_"+st.state, translated=tr(language,key);
           display=translated===key?st.state:translated;
         } else if(Number.isFinite(n)) {
-          display=k==="wind_direction" && unit==="°"?windDirection(n,language)+" "+Math.round(n)+"°":formatValue(n,["humidity","visible_distance"].includes(k)?0:2)+(unit?" "+unit:"");
+          display=k==="wind_direction" && unit==="°"?(windBearing(n,unit)===null?"–":windDirection(n,language)+" "+Math.round(n)+"°"):formatValue(n,["humidity","visible_distance"].includes(k)?0:k==="precipitation_amount"?2:1)+(unit?" "+unit:"");
         } else if(st && k.startsWith("extra:")) display=st.state;
-        const c=unit==="°C"?n:unit==="°F"?(n-32)*5/9:NaN;
-        const cold=k==="road_temp" && Number.isFinite(c) && c<=0.5;
+        const visual=["road_temp","air_temp","dew_point"].includes(k)?trafficTemperatureVisual(n,unit,k==="road_temp"):null;
+        const bearing=k==="wind_direction"?windBearing(n,unit):null;
+        const compass=bearing===null?"":`<span class="traffic-compass" title="${esc(tr(language,"traffic_wind_from"))}" aria-label="${esc(tr(language,"traffic_wind_from"))}"><ha-icon icon="mdi:arrow-up" style="transform:rotate(${bearing}deg)"></ha-icon></span>`;
         const title=label?tr(language,label):this._hass.states[id]?.attributes?.friendly_name || id;
-        return `<div class="tile traffic-tile" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}"></ha-icon>${esc(title)}</div><div class="tile-value" style="${cold?"color:#039be5":""}">${esc(display)}</div></div>`;
+        return `<div class="tile traffic-tile" style="${visual?"background:"+this._tint(visual.tint):""}" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}" style="${visual?"color:"+visual.color:""}"></ha-icon>${esc(title)}</div><div class="tile-value">${compass}${esc(display)}</div></div>`;
       }).join("");
       const dot=this._config.show_freshness!==false?`<span class="dot ${t.status}"></span>`:"";
       const times=[
