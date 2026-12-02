@@ -33,6 +33,8 @@ const ICONS = {
 };
 
 const CSS = `
+  .traffic-warning{display:flex;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;line-height:1.15;margin-top:3px}.traffic-warning ha-icon{--mdc-icon-size:13px}
+
   .day-condition{font-size:10px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;min-height:12px;margin:2px 0 4px}
 
   .traffic-station{border-top:1px solid var(--divider-color);padding:8px 0 6px;margin-top:5px}
@@ -2632,7 +2634,8 @@ export class WeatherCentralCard extends HTMLElement {
         const bearing=k==="wind_direction"?windBearing(n,unit):null;
         const compass=bearing===null?"":`<span class="traffic-compass" title="${esc(tr(language,"traffic_wind_from"))}" aria-label="${esc(tr(language,"traffic_wind_from"))}"><ha-icon icon="mdi:arrow-up" style="transform:rotate(${bearing}deg)"></ha-icon></span>`;
         const title=label?tr(language,label):this._hass.states[id]?.attributes?.friendly_name || id;
-        return `<div class="tile traffic-tile" style="${visual?"background:"+this._tint(visual.tint):""}" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}" style="${visual?"color:"+visual.color:""}"></ha-icon>${esc(title)}</div><div class="tile-value">${compass}${esc(display)}</div></div>`;
+        const warning=visual?.warning ? `<div class="traffic-warning" style="color:var(--warning-color,#e5a000)"><ha-icon icon="mdi:alert-outline"></ha-icon>${esc(tr(language,"traffic_near_freezing"))}</div>` : "";
+        return `<div class="tile traffic-tile" style="${visual?"background:"+this._tint(visual.tint):""}" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}" style="${visual?"color:"+visual.color:""}"></ha-icon>${esc(title)}</div><div class="tile-value">${compass}${esc(display)}</div>${warning}</div>`;
       }).join("");
       const dot=this._config.show_freshness!==false?`<span class="dot ${t.status}"></span>`:"";
       const times=[

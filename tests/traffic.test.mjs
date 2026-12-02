@@ -58,3 +58,10 @@ test("temperature tints reflect Celsius equivalents, never invent zero",()=>{
   assert.equal(trafficTemperatureVisual(NaN,"°C",true),null);
   assert.equal(trafficTemperatureVisual(6,"",true),null);
 });
+
+test("road near-freezing warning includes 0 and +0.5 C, only for road temperatures",()=>{
+  for(const n of [0,0.1,0.5]) assert.equal(trafficTemperatureVisual(n,"°C",true).warning,true);
+  for(const n of [-0.1,0.51,6]) assert.notEqual(trafficTemperatureVisual(n,"°C",true).warning,true);
+  assert.notEqual(trafficTemperatureVisual(0.3,"°C",false).warning,true);
+  assert.equal(trafficTemperatureVisual(32,"°F",true).warning,true);
+});

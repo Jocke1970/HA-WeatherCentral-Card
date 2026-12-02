@@ -216,5 +216,6 @@
   "traffic_precip_sleet": "Snöblandat regn",
   "traffic_precip_yes": "Nederbörd",
   "traffic_air_temp": "Lufttemperatur",
-  "traffic_wind_from": "Riktning vinden kommer från"
+  "traffic_wind_from": "Riktning vinden kommer från",
+  "traffic_near_freezing": "Nära fryspunkten"
 }

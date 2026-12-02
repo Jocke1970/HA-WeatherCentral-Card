@@ -95,8 +95,8 @@ export function temperatureC(value, unit) {
 export function trafficTemperatureVisual(value, unit, road = false) {
   const c = temperatureC(value, unit);
   if (c === null) return null;
+  if (road && c >= 0 && c <= 0.5) return {color:"#f9a825",tint:"rgba(255,193,7,0.23)",warning:true};
   if (c <= 0) return {color:"#2979ff",tint:"rgba(41,121,255,0.22)"};
-  if (road && c <= 0.5) return {color:"#0288d1",tint:"rgba(2,136,209,0.19)"};
   if (c <= 5) return {color:"#039be5",tint:"rgba(3,169,244,0.15)"};
   if (c <= 15) return {color:"#00838f",tint:"rgba(0,188,212,0.12)"};
   if (c <= 22) return {color:"#f9a825",tint:"rgba(255,193,7,0.12)"};
