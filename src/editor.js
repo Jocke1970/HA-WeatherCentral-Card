@@ -220,7 +220,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
     }
 
     this._setField(field, element.value);
-    if (field === "data_mode") this._render();
+    if (field === "data_mode" || field === "view") this._render();
   }
 
   _onValueChanged(event) {
@@ -268,6 +268,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
   _render() {
     const language = languageFor(this._hass);
     const config = this._config || {};
+    const traffic = config.view === "traffic_weather";
     const backend = backendMode(config);
 
     const metricOptions = [
@@ -373,6 +374,53 @@ export class WeatherCentralCardEditor extends HTMLElement {
       `;
     }).join("");
 
+    if (traffic) {
+      this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="wrap">        <div class="row">
+          <label>${tr(language, "editor_view")}</label>
+          <select data-field="view">
+            <option value="overview" ${config.view === "overview" ? "selected" : ""}>
+              ${tr(language, "view_overview")}
+            </option>
+            <option value="temperature" ${config.view === "temperature" ? "selected" : ""}>
+              ${tr(language, "view_temperature")}
+            </option>
+            <option value="precipitation" ${config.view === "precipitation" ? "selected" : ""}>
+              ${tr(language, "view_precipitation")}
+            </option>
+            <option value="forecast" ${config.view === "forecast" ? "selected" : ""}>
+              ${tr(language, "view_forecast")}
+            </option>
+            <option value="wind" ${config.view === "wind" ? "selected" : ""}>
+              ${tr(language, "view_wind")}
+            </option>
+            <option value="pressure" ${config.view === "pressure" ? "selected" : ""}>
+              ${tr(language, "view_pressure")}
+            </option>
+            <option value="sky" ${config.view === "sky" ? "selected" : ""}>
+              ${tr(language, "view_sky")}
+            </option>
+            <option value="risks" ${config.view === "risks" ? "selected" : ""}>
+              ${tr(language, "view_risks")}
+            </option>
+            <option value="alerts" ${config.view === "alerts" ? "selected" : ""}>
+              ${tr(language, "view_alerts")}
+            </option>
+            <option value="air_quality" ${config.view === "air_quality" ? "selected" : ""}>
+              ${tr(language, "view_air_quality")}
+            </option>
+            <option value="comparison" ${config.view === "comparison" ? "selected" : ""}>
+              ${tr(language, "view_comparison")}
+            </option>
+            <option value="traffic_weather" ${traffic ? "selected" : ""}>${tr(language,"view_traffic_weather")}</option>
+            <option value="diagnostics" ${config.view === "diagnostics" ? "selected" : ""}>
+              ${tr(language, "view_diagnostics")}
+            </option>
+          </select>
+        </div>
+      <div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div></div>`;
+      this._rendered=true;
+      return;
+    }
     this.shadowRoot.innerHTML = `
       <style>${CSS}</style>
       <div class="wrap">
@@ -453,6 +501,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
             <option value="comparison" ${config.view === "comparison" ? "selected" : ""}>
               ${tr(language, "view_comparison")}
             </option>
+            <option value="traffic_weather" ${traffic ? "selected" : ""}>${tr(language,"view_traffic_weather")}</option>
             <option value="diagnostics" ${config.view === "diagnostics" ? "selected" : ""}>
               ${tr(language, "view_diagnostics")}
             </option>

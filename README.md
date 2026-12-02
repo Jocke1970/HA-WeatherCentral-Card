@@ -38,3 +38,10 @@ Use the existing base weather entity and per-card configuration. No existing YAM
 ## Development
 
 `dev` → `beta` → `main`. CI tests and builds the single-file card; the release workflow publishes a prerelease asset. Full HA visual testing is pending. See [architecture](ARCHITECTURE.md), [changelog](CHANGELOG.md) and [migration checklist](https://github.com/Jocke1970/HA_Garaget/blob/dev/docs/weathercentral-migration.md).
+
+## Road weather (development)
+```yaml
+type: custom:weather-central-card
+view: traffic_weather
+```
+Separate optional view of enabled native Trafikverket weather station sensors. Stations are discovered through the HA entity and device registries, independently of WeatherCentral weather sources and forecasts. All enabled native measurements are displayed; measurement time and modified time are distinct, with HA state-update time explicitly labeled as fallback. Disabled sensors are omitted. Missing states are shown as missing, not zero. Registry discovery refreshes at most once per minute on HA updates. No external API or inferred road-risk calculation. Attribution: Data provided by Trafikverket. Not released or runtime-verified yet.

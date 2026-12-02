@@ -3,6 +3,7 @@ import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
 import { ForecastSeriesManager } from "./forecast.js";
 import { BackendReader, backendMode, backendEntity } from "./backend.js";
+import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes } from "./traffic.js";
 import {
   getSkyData,
   getRiskData,
@@ -11,7 +12,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0b1";
+const VERSION = "2026.12.0-dev.2";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -32,6 +33,15 @@ const ICONS = {
 };
 
 const CSS = `
+  .traffic-station{border-top:1px solid var(--divider-color);padding:12px 0;margin-top:8px}
+  .traffic-station-name{font-size:14px;font-weight:650;overflow-wrap:anywhere;margin-bottom:8px}
+  .traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .traffic-tile{padding:9px 7px;text-align:center;border-radius:11px}
+  .traffic-tile .tile-head{justify-content:center;white-space:normal;overflow-wrap:anywhere}
+  .traffic-tile .tile-value{font-size:16px;white-space:normal;overflow-wrap:anywhere}
+  .traffic-meta{font-size:10px;color:var(--secondary-text-color);display:flex;align-items:center;gap:5px;margin-top:5px}
+  .traffic-attribution{font-size:10px;text-align:right;color:var(--secondary-text-color);margin-top:8px}
+
   :host{display:block;min-width:0}
   ha-card{padding:16px;overflow:hidden}
   .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
@@ -323,6 +333,7 @@ export class WeatherCentralCard extends HTMLElement {
     this._resolver = null;
     this._forecast = new ForecastSeriesManager(() => this._scheduleRender());
     this._backend = null;
+    this._traffic = new TrafficReader(() => this._scheduleRender());
     this._scheduled = false;
 
     this.shadowRoot.addEventListener("click", (event) => {
@@ -394,7 +405,7 @@ export class WeatherCentralCard extends HTMLElement {
       throw new Error("Invalid card configuration");
     }
 
-    if (!backendMode(config) && !config.weather_entity) {
+    if (config.view !== "traffic_weather" && !backendMode(config) && !config.weather_entity) {
       throw new Error("weather_entity is required");
     }
 
@@ -428,6 +439,12 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   _syncDataReaders() {
+    if (this._config.view === "traffic_weather") {
+      this._forecast.disconnect();
+      this._traffic.refresh(this._hass);
+      return;
+    }
+    if (this._traffic.status !== "idle") this._traffic.disconnect();
     if (backendMode(this._config)) {
       if (!this._backend) {
         this._forecast.disconnect();
@@ -453,11 +470,12 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._traffic.disconnect();
     this._forecast.disconnect();
   }
 
   _updateForecastSubscriptions() {
-    if (this._backend) return;
+    if (this._backend || this._config.view === "traffic_weather") return;
     const view = this._config.view || "overview";
     if (["temperature", "precipitation", "pressure", "risks"].includes(view)) {
       this._forecast.ensure("hourly");
@@ -2584,12 +2602,48 @@ export class WeatherCentralCard extends HTMLElement {
     `;
   }
 
+  _trafficWeather(language) {
+    const r=this._traffic;
+    const header=`<div class="section-title"><ha-icon icon="mdi:road-variant"></ha-icon>${esc(tr(language,"view_traffic_weather"))}</div>`;
+    if(r.status!=="ready" || !r.stations.length) {
+      const key=r.status==="error"?"traffic_registry_error":r.status==="ready"?"traffic_no_stations":"traffic_loading";
+      return header+`<div class="empty">${esc(tr(language,key))}</div>`;
+    }
+    const locale=language==="sv"?"sv-SE":"en-GB";
+    const fmtTime=t=>t===null?"–":new Date(t).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    const stations=r.stations.map(s=>{
+      const t=readTimes(s,this._hass);
+      const fields=[...TRAFFIC_FIELDS,...Object.keys(s.fields).filter(k=>k.startsWith("extra:")).map(k=>[k,null,"mdi:gauge"])];
+      const tiles=fields.filter(([k])=>s.fields[k]).map(([k,label,icon])=>{
+        const id=s.fields[k], st=trafficState(this._hass,id);
+        const unit=st?.attributes?.unit_of_measurement || "";
+        const n=st && String(st.state).trim()!=="" ? Number(st.state):NaN;
+        let display="–";
+        if(st && k==="precipitation") {
+          const key="traffic_precip_"+st.state, translated=tr(language,key);
+          display=translated===key?st.state:translated;
+        } else if(Number.isFinite(n)) {
+          display=k==="wind_direction" && unit==="°"?windDirection(n,language)+" "+Math.round(n)+"°":formatValue(n,["humidity","visible_distance"].includes(k)?0:2)+(unit?" "+unit:"");
+        } else if(st && k.startsWith("extra:")) display=st.state;
+        const c=unit==="°C"?n:unit==="°F"?(n-32)*5/9:NaN;
+        const cold=k==="road_temp" && Number.isFinite(c) && c<=0.5;
+        const title=label?tr(language,label):this._hass.states[id]?.attributes?.friendly_name || id;
+        return `<div class="tile traffic-tile" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}"></ha-icon>${esc(title)}</div><div class="tile-value" style="${cold?"color:#039be5":""}">${esc(display)}</div></div>`;
+      }).join("");
+      const dot=this._config.show_freshness!==false?`<span class="dot ${t.status}"></span>`:"";
+      const times=[
+        s.fields.measure_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.measure_time)}">${dot}${esc(tr(language,"traffic_measured"))}: ${esc(fmtTime(t.measured))}</div>`:"",
+        s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"",
+        t.measured===null?`<div class="traffic-meta">${dot}${esc(tr(language,"traffic_ha_updated"))}: ${esc(fmtTime(t.updated))}</div>`:""
+      ].join("");
+      return `<div class="traffic-station"><div class="traffic-station-name">${esc(s.name)}</div><div class="traffic-grid">${tiles}</div>${times}</div>`;
+    }).join("");
+    return header+stations+`<div class="traffic-attribution">Data provided by Trafikverket</div>`;
+  }
+
   _render() {
-    if (
-      !this._hass ||
-      (!backendMode(this._config) && !this._config?.weather_entity) ||
-      !this._resolver
-    ) {
+    const traffic = this._config?.view === "traffic_weather";
+    if (!this._hass || (!traffic && ((!backendMode(this._config) && !this._config?.weather_entity) || !this._resolver))) {
       return;
     }
 
@@ -2598,7 +2652,8 @@ export class WeatherCentralCard extends HTMLElement {
 
     let body;
 
-    if (view === "temperature") body = this._temperatureForecast(language);
+    if (view === "traffic_weather") body = this._trafficWeather(language);
+    else if (view === "temperature") body = this._temperatureForecast(language);
     else if (view === "precipitation") body = this._precipitationForecast(language);
     else if (view === "forecast") body = this._dailyForecast(language);
     else if (view === "wind") body = this._wind(language);
