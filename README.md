@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b2 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
+**2026.12.0b3 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b2`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b3`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -45,3 +45,7 @@ type: custom:weather-central-card
 view: traffic_weather
 ```
 Separate optional view of enabled native Trafikverket weather station sensors. Stations are discovered through the HA entity and device registries, independently of WeatherCentral weather sources and forecasts. All enabled native measurements are displayed; measurement time and modified time are distinct, with HA state-update time explicitly labeled as fallback. Disabled sensors are omitted. Missing states are shown as missing, not zero. Registry discovery refreshes at most once per minute on HA updates. No external API or inferred road-risk calculation. Attribution: Data provided by Trafikverket. Introduced in 2026.12.0b2; runtime verification pending. When measurement time is absent, use modification time as a separately labeled freshness basis before falling back to HA state-update time.
+
+Road weather UI polish (2026.12.0b3): responsive compact grid, temperature-dependent tints (obey dynamic_backgrounds), and compass arrow pointing toward the meteorological wind-from bearing. Temperature colors indicate temperature only, not verified ice risk.
+
+Road temperatures from 0 to +0.5 °C inclusive show a near-freezing warning. Negative temperatures remain blue. This is a temperature cue, not proof of slippery roads.

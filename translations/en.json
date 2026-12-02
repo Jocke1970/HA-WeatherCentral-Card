@@ -214,5 +214,8 @@
   "traffic_precip_freezing_rain": "Freezing rain",
   "traffic_precip_snow": "Snow",
   "traffic_precip_sleet": "Sleet",
-  "traffic_precip_yes": "Precipitation"
+  "traffic_precip_yes": "Precipitation",
+  "traffic_air_temp": "Air temperature",
+  "traffic_wind_from": "Direction the wind comes from",
+  "traffic_near_freezing": "Near freezing"
 }

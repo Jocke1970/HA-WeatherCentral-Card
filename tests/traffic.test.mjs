@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {discoverStations,readTimes,readState,TrafficReader,FIELDS} from "../src/traffic.js";
+import {discoverStations,readTimes,readState,TrafficReader,FIELDS,windBearing,temperatureC,trafficTemperatureVisual} from "../src/traffic.js";
 const entry=(id,key,more={})=>({platform:"trafikverket_weatherstation",config_entry_id:id,device_id:id,entity_id:"sensor.renamed_"+id+"_"+key,unique_id:id+"_"+key,...more});
 const devices=[{id:"b",name:"B"},{id:"a",name:"A",name_by_user:"Station A"}];
 test("groups stations, ignores disabled and other domains, includes new native fields",()=>{
@@ -40,4 +40,28 @@ test("refresh discovers added stations, reports failures and throttles",async()=
   await r.refresh(hass,60000); assert.equal(r.stations.length,2);
   await r.refresh({callWS:async()=>{throw Error("no access")}},120000);
   assert.equal(r.status,"error");r.disconnect();assert.equal(r.status,"idle");
+});
+
+test("compass uses meteorological from-bearing and rejects unknown values",()=>{
+  assert.equal(windBearing(0,"°"),0);
+  assert.equal(windBearing(90,"°"),90);
+  assert.equal(windBearing(360,"°"),0);
+  assert.equal(windBearing(139,"°"),139);
+  assert.equal(windBearing(-1,"°"),null);
+  assert.equal(windBearing(361,"°"),null);
+  assert.equal(windBearing(NaN,"°"),null);
+});
+test("temperature tints reflect Celsius equivalents, never invent zero",()=>{
+  assert.equal(temperatureC(32,"°F"),0);
+  assert.deepEqual(trafficTemperatureVisual(32,"°F",true),trafficTemperatureVisual(0,"°C",true));
+  assert.notDeepEqual(trafficTemperatureVisual(0.5,"°C",true),trafficTemperatureVisual(6,"°C",true));
+  assert.equal(trafficTemperatureVisual(NaN,"°C",true),null);
+  assert.equal(trafficTemperatureVisual(6,"",true),null);
+});
+
+test("road near-freezing warning includes 0 and +0.5 C, only for road temperatures",()=>{
+  for(const n of [0,0.1,0.5]) assert.equal(trafficTemperatureVisual(n,"°C",true).warning,true);
+  for(const n of [-0.1,0.51,6]) assert.notEqual(trafficTemperatureVisual(n,"°C",true).warning,true);
+  assert.notEqual(trafficTemperatureVisual(0.3,"°C",false).warning,true);
+  assert.equal(trafficTemperatureVisual(32,"°F",true).warning,true);
 });

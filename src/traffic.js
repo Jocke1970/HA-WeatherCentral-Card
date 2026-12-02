@@ -2,7 +2,7 @@
 const DOMAIN = "trafikverket_weatherstation";
 export const FIELDS = [
   ["road_temp","traffic_road_temp","mdi:road-variant"],
-  ["air_temp","temperature","mdi:thermometer"],
+  ["air_temp","traffic_air_temp","mdi:thermometer"],
   ["dew_point","dew_point","mdi:water-thermometer-outline"],
   ["precipitation_amount","traffic_precipitation_rate","mdi:weather-rainy"],
   ["precipitation","traffic_precipitation_type","mdi:weather-pouring"],
@@ -78,4 +78,28 @@ export class TrafficReader {
   disconnect() {
     this.generation++;this.pending=null;this.lastAttempt=-Infinity;this.status="idle";this.stations=[];
   }
+}
+
+/** Meteorological bearing: arrow points toward the direction the wind comes FROM. */
+export function windBearing(value, unit) {
+  return Number.isFinite(value) && unit === "°" && value >= 0 && value <= 360 ? value % 360 : null;
+}
+
+export function temperatureC(value, unit) {
+  if (!Number.isFinite(value)) return null;
+  if (unit === "°C") return value;
+  if (unit === "°F") return (value - 32) * 5 / 9;
+  return null;
+}
+
+export function trafficTemperatureVisual(value, unit, road = false) {
+  const c = temperatureC(value, unit);
+  if (c === null) return null;
+  if (road && c >= 0 && c <= 0.5) return {color:"#f9a825",tint:"rgba(255,193,7,0.23)",warning:true};
+  if (c <= 0) return {color:"#2979ff",tint:"rgba(41,121,255,0.22)"};
+  if (c <= 5) return {color:"#039be5",tint:"rgba(3,169,244,0.15)"};
+  if (c <= 15) return {color:"#00838f",tint:"rgba(0,188,212,0.12)"};
+  if (c <= 22) return {color:"#f9a825",tint:"rgba(255,193,7,0.12)"};
+  if (c <= 28) return {color:"#fb8c00",tint:"rgba(255,152,0,0.15)"};
+  return {color:"#e53935",tint:"rgba(244,67,54,0.16)"};
 }

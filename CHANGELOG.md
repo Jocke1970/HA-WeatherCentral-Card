@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.0b3
+
+- More compact road weather station cards with a responsive grid, smaller tiles and reduced spacing.
+- Dynamic temperature backgrounds for road temperature, air temperature and dew point, respecting dynamic_backgrounds; colors represent temperature, not verified ice risk.
+- Explicit amber near-freezing road-temperature warning from 0 to +0.5 °C inclusive; not an ice detection claim.
+- Wind direction compass arrow indicates the direction the wind comes from, alongside the compass abbreviation and degree value.
+- One decimal for temperature and wind speed; precipitation intensity retains two decimals.
+- Additional regression tests for temperature conversion, missing data and compass bearings.
+- Compatible with WeatherCentral Python 2026.12.0b1. No backend changes.
+
 ## 2026.12.0b2
 
 - New independent `traffic_weather` view: automatically groups all enabled Trafikverket station sensors by registry device, supports renamed entities and newly enabled sensor types.
