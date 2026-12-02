@@ -25,6 +25,8 @@ test("measurement and modification timestamps stay separate",()=>{
   assert.equal(t.status,"stale"); assert.equal(t.basis,"measurement"); assert.notEqual(t.measured,t.modified);
   assert.equal(readState(hass,s.fields.road_temp).state,"0");
   delete hass.states[s.fields.measure_time];
+  assert.equal(readTimes(s,hass,now).basis,"modified");
+  delete hass.states[s.fields.modified_time];
   assert.equal(readTimes(s,hass,now).basis,"ha_update");
   assert.equal(readTimes(s,{},now).status,"unknown");
 });

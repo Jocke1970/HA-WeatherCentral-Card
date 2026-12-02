@@ -49,8 +49,8 @@ export function readTimes(station,hass,now=Date.now()) {
   const measured=time("measure_time"), modified=time("modified_time");
   const times=["road_temp","air_temp"].map(k=>Date.parse(readState(hass,station.fields[k])?.last_updated)).filter(Number.isFinite);
   const updated=times.length ? Math.min(...times) : null;
-  const basis=measured !== null?"measurement":updated !== null?"ha_update":null;
-  const timestamp=measured ?? updated;
+  const basis=measured !== null?"measurement":modified !== null?"modified":updated !== null?"ha_update":null;
+  const timestamp=measured ?? modified ?? updated;
   const age=timestamp === null || timestamp > now+300000 ? null : Math.max(0,(now-timestamp)/60000);
   return {measured,modified,updated,basis,status:age===null?"unknown":age<=20?"fresh":age<=60?"aging":"stale"};
 }

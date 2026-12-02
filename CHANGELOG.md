@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.0b2
+
+- New independent `traffic_weather` view: automatically groups all enabled Trafikverket station sensors by registry device, supports renamed entities and newly enabled sensor types.
+- Separate station measurement and modification timestamps; freshness uses measurement time first, then modification time, then explicitly labeled HA update time. Modification is not measurement time.
+- Display native sensor units, translated precipitation types, and unknown values without invented zeros.
+- Restore condition-dependent backgrounds, icon colors and descriptions in the seven-day forecast.
+- Prefer consistent provider display labels when provenance identifies a known provider.
+- Compatible with WeatherCentral Python 2026.12.0b1; no backend changes in this release.
+- Real HA verification of station discovery and visual layout remains pending. Other backend fixes remain on the backlog.
+
 ## 2026.12.0b1
 
 First coordinated beta with the [WeatherCentral Python integration](https://github.com/Jocke1970/HA-WeatherCentral).

@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b1 — experimental coordinated beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Stable main remains unchanged.
+**2026.12.0b2 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b1`. Install matching WeatherCentral Integration beta separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b2`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -39,9 +39,9 @@ Use the existing base weather entity and per-card configuration. No existing YAM
 
 `dev` → `beta` → `main`. CI tests and builds the single-file card; the release workflow publishes a prerelease asset. Full HA visual testing is pending. See [architecture](ARCHITECTURE.md), [changelog](CHANGELOG.md) and [migration checklist](https://github.com/Jocke1970/HA_Garaget/blob/dev/docs/weathercentral-migration.md).
 
-## Road weather (development)
+## Road weather
 ```yaml
 type: custom:weather-central-card
 view: traffic_weather
 ```
-Separate optional view of enabled native Trafikverket weather station sensors. Stations are discovered through the HA entity and device registries, independently of WeatherCentral weather sources and forecasts. All enabled native measurements are displayed; measurement time and modified time are distinct, with HA state-update time explicitly labeled as fallback. Disabled sensors are omitted. Missing states are shown as missing, not zero. Registry discovery refreshes at most once per minute on HA updates. No external API or inferred road-risk calculation. Attribution: Data provided by Trafikverket. Not released or runtime-verified yet.
+Separate optional view of enabled native Trafikverket weather station sensors. Stations are discovered through the HA entity and device registries, independently of WeatherCentral weather sources and forecasts. All enabled native measurements are displayed; measurement time and modified time are distinct, with HA state-update time explicitly labeled as fallback. Disabled sensors are omitted. Missing states are shown as missing, not zero. Registry discovery refreshes at most once per minute on HA updates. No external API or inferred road-risk calculation. Attribution: Data provided by Trafikverket. Introduced in 2026.12.0b2; runtime verification pending. When measurement time is absent, use modification time as a separately labeled freshness basis before falling back to HA state-update time.

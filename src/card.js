@@ -12,7 +12,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0-dev.2";
+const VERSION = "2026.12.0b2";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -33,6 +33,8 @@ const ICONS = {
 };
 
 const CSS = `
+  .day-condition{font-size:10px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;min-height:12px;margin:2px 0 4px}
+
   .traffic-station{border-top:1px solid var(--divider-color);padding:12px 0;margin-top:8px}
   .traffic-station-name{font-size:14px;font-weight:650;overflow-wrap:anywhere;margin-bottom:8px}
   .traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
@@ -1413,7 +1415,8 @@ export class WeatherCentralCard extends HTMLElement {
       const high = Number.isFinite(entry.temperature) ? `${Math.round(entry.temperature)}°` : "–";
       const low = Number.isFinite(entry.templow) ? `${Math.round(entry.templow)}°` : "";
       const rain = Number.isFinite(entry.precipitation_probability) ? `${Math.round(entry.precipitation_probability)} %` : "–";
-      return `<div class="day"><div class="day-name">${esc(name)}</div><div class="day-date">${esc(date)}</div><ha-icon icon="${iconForCondition(entry.condition)}"></ha-icon><div class="day-temp">${esc(high)}<span class="day-low">${esc(low)}</span></div><div class="hour-sub">💧 ${esc(rain)}</div></div>`;
+      const visual = entry.condition === "partlycloudy" ? {color:"#f9a825",tint:"rgba(249,168,37,0.07)"} : this._hourForecastVisual(entry.condition);
+      return `<div class="day" style="background:${this._tint(visual.tint)}"><div class="day-name">${esc(name)}</div><div class="day-date">${esc(date)}</div><ha-icon style="color:${visual.color}" icon="${iconForCondition(entry.condition)}"></ha-icon><div class="day-condition" style="color:${visual.color}">${esc(entry.condition ? tr(language, entry.condition) : "–")}</div><div class="day-temp">${esc(high)}<span class="day-low">${esc(low)}</span></div><div class="hour-sub">💧 ${esc(rain)}</div></div>`;
     }).join("");
 
     return `<div class="forecast-head"><div class="section-title" style="margin:0"><ha-icon icon="mdi:calendar-week"></ha-icon>${esc(tr(language, "view_forecast"))}</div><div class="forecast-sub">${esc(tr(language, "today_plus_6"))}</div></div>`
@@ -2633,8 +2636,8 @@ export class WeatherCentralCard extends HTMLElement {
       const dot=this._config.show_freshness!==false?`<span class="dot ${t.status}"></span>`:"";
       const times=[
         s.fields.measure_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.measure_time)}">${dot}${esc(tr(language,"traffic_measured"))}: ${esc(fmtTime(t.measured))}</div>`:"",
-        s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"",
-        t.measured===null?`<div class="traffic-meta">${dot}${esc(tr(language,"traffic_ha_updated"))}: ${esc(fmtTime(t.updated))}</div>`:""
+        s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${t.basis==="modified"?dot:""}${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"",
+        t.measured===null&&t.modified===null?`<div class="traffic-meta">${dot}${esc(tr(language,"traffic_ha_updated"))}: ${esc(fmtTime(t.updated))}</div>`:""
       ].join("");
       return `<div class="traffic-station"><div class="traffic-station-name">${esc(s.name)}</div><div class="traffic-grid">${tiles}</div>${times}</div>`;
     }).join("");
