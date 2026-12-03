@@ -201,7 +201,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
     const element = event.target;
     const field = element?.dataset?.field;
 
-    if (!field) return;
+    if (!field && !element?.dataset?.trafficStation) return;
 
     if(element?.dataset?.trafficStation){
       const id=element.dataset.trafficStation;
