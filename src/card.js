@@ -3,7 +3,7 @@ import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
 import { ForecastSeriesManager } from "./forecast.js";
 import { BackendReader, backendMode, backendEntity } from "./backend.js";
-import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes, windBearing, trafficTemperatureVisual } from "./traffic.js";
+import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes, windBearing, trafficTemperatureVisual, matchCamera, cameraPicture } from "./traffic.js";
 import {
   getSkyData,
   getRiskData,
@@ -12,7 +12,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0b3";
+const VERSION = "2026.12.0-dev.4";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -33,6 +33,8 @@ const ICONS = {
 };
 
 const CSS = `
+  .traffic-station-tools{display:flex;align-items:center;gap:6px;min-width:0;font-weight:400}.traffic-station-tools .traffic-meta{margin:0;white-space:nowrap}.traffic-camera-toggle{background:none;border:0;color:var(--primary-color);cursor:pointer;padding:3px;display:inline-flex;align-items:center}.traffic-camera-toggle ha-icon{--mdc-icon-size:20px}.traffic-combined{display:flex;flex-direction:column;justify-content:center;gap:2px}.traffic-combined [data-more-info]{cursor:pointer}.traffic-subvalue{font-size:11px;color:var(--secondary-text-color);display:flex;justify-content:center;align-items:center;gap:3px}.traffic-camera-panel{margin-top:7px;padding:8px;border-radius:9px;background:var(--secondary-background-color)}.traffic-camera-panel img{display:block;width:100%;height:auto;border-radius:7px;cursor:pointer}.traffic-camera-description{font-size:11px;color:var(--secondary-text-color);margin-top:5px;line-height:1.35}.traffic-camera-error{font-size:11px;color:var(--secondary-text-color);padding:10px;text-align:center}.traffic-camera-error[hidden]{display:none}
+
   .traffic-warning{display:flex;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;line-height:1.15;margin-top:3px}.traffic-warning ha-icon{--mdc-icon-size:13px}
 
   .day-condition{font-size:10px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;min-height:12px;margin:2px 0 4px}
@@ -338,9 +340,17 @@ export class WeatherCentralCard extends HTMLElement {
     this._forecast = new ForecastSeriesManager(() => this._scheduleRender());
     this._backend = null;
     this._traffic = new TrafficReader(() => this._scheduleRender());
+    this._trafficOpen = new Set();
     this._scheduled = false;
 
     this.shadowRoot.addEventListener("click", (event) => {
+      const cameraToggle=event.target.closest?.("[data-traffic-camera]");
+      if(cameraToggle){
+        const id=cameraToggle.dataset.trafficCamera;
+        if(this._trafficOpen.has(id)) this._trafficOpen.delete(id); else this._trafficOpen.add(id);
+        this._scheduleRender();
+        return;
+      }
       const alertTarget =
         event.target.closest?.("[data-alert-popup]");
 
@@ -475,6 +485,7 @@ export class WeatherCentralCard extends HTMLElement {
 
   disconnectedCallback() {
     this._traffic.disconnect();
+    this._trafficOpen.clear();
     this._forecast.disconnect();
   }
 
@@ -2615,11 +2626,11 @@ export class WeatherCentralCard extends HTMLElement {
       return header+`<div class="empty">${esc(tr(language,key))}</div>`;
     }
     const locale=language==="sv"?"sv-SE":"en-GB";
-    const fmtTime=t=>t===null?"–":new Date(t).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    const fmtTime=t=>t===null||!Number.isFinite(t)?"–":new Date(t).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
     const stations=r.stations.map(s=>{
       const t=readTimes(s,this._hass);
       const fields=[...TRAFFIC_FIELDS,...Object.keys(s.fields).filter(k=>k.startsWith("extra:")).map(k=>[k,null,"mdi:gauge"])];
-      const tiles=fields.filter(([k])=>s.fields[k]).map(([k,label,icon])=>{
+      const read=k=>{
         const id=s.fields[k], st=trafficState(this._hass,id);
         const unit=st?.attributes?.unit_of_measurement || "";
         const n=st && String(st.state).trim()!=="" ? Number(st.state):NaN;
@@ -2630,20 +2641,49 @@ export class WeatherCentralCard extends HTMLElement {
         } else if(Number.isFinite(n)) {
           display=k==="wind_direction" && unit==="°"?(windBearing(n,unit)===null?"–":windDirection(n,language)+" "+Math.round(n)+"°"):formatValue(n,["humidity","visible_distance"].includes(k)?0:k==="precipitation_amount"?2:1)+(unit?" "+unit:"");
         } else if(st && k.startsWith("extra:")) display=st.state;
-        const visual=["road_temp","air_temp","dew_point"].includes(k)?trafficTemperatureVisual(n,unit,k==="road_temp"):null;
-        const bearing=k==="wind_direction"?windBearing(n,unit):null;
-        const compass=bearing===null?"":`<span class="traffic-compass" title="${esc(tr(language,"traffic_wind_from"))}" aria-label="${esc(tr(language,"traffic_wind_from"))}"><ha-icon icon="mdi:arrow-up" style="transform:rotate(${bearing}deg)"></ha-icon></span>`;
-        const title=label?tr(language,label):this._hass.states[id]?.attributes?.friendly_name || id;
+        return {id,n,unit,display};
+      };
+      const compassFor=m=>{
+        const bearing=windBearing(m.n,m.unit);
+        return bearing===null?"":`<span class="traffic-compass" title="${esc(tr(language,"traffic_wind_from"))}"><ha-icon icon="mdi:arrow-up" style="transform:rotate(${bearing}deg)"></ha-icon></span>`;
+      };
+      const single=([k,label,icon])=>{
+        const m=read(k);
+        const visual=["road_temp","air_temp","dew_point"].includes(k)?trafficTemperatureVisual(m.n,m.unit,k==="road_temp"):null;
+        const title=label?tr(language,label):this._hass.states[m.id]?.attributes?.friendly_name || m.id;
         const warning=visual?.warning ? `<div class="traffic-warning" style="color:var(--warning-color,#e5a000)"><ha-icon icon="mdi:alert-outline"></ha-icon>${esc(tr(language,"traffic_near_freezing"))}</div>` : "";
-        return `<div class="tile traffic-tile" style="${visual?"background:"+this._tint(visual.tint):""}" data-more-info="${esc(id)}"><div class="tile-head"><ha-icon icon="${icon}" style="${visual?"color:"+visual.color:""}"></ha-icon>${esc(title)}</div><div class="tile-value">${compass}${esc(display)}</div>${warning}</div>`;
-      }).join("");
+        return `<div class="tile traffic-tile" style="${visual?"background:"+this._tint(visual.tint):""}" data-more-info="${esc(m.id)}"><div class="tile-head"><ha-icon icon="${icon}" style="${visual?"color:"+visual.color:""}"></ha-icon>${esc(title)}</div><div class="tile-value">${k==="wind_direction"?compassFor(m):""}${esc(m.display)}</div>${warning}</div>`;
+      };
+      const grouped=new Set(["precipitation","precipitation_amount","wind_speed","wind_direction"]);
+      const available=fields.filter(([k])=>s.fields[k]&&!grouped.has(k));
+      const first=available.filter(([k])=>["road_temp","air_temp","dew_point"].includes(k)).map(single);
+      const rest=available.filter(([k])=>!["road_temp","air_temp","dew_point"].includes(k)).map(single);
+      const precip=read("precipitation"),amount=read("precipitation_amount"),wind=read("wind_speed"),dir=read("wind_direction");
+      const combined=(primary,secondary,label,icon,secondaryMarkup="")=>{
+        if(!primary.id&&!secondary.id)return "";
+        const main=primary.id?primary:secondary;
+        return `<div class="tile traffic-tile traffic-combined"><div class="tile-head" data-more-info="${esc(main.id)}"><ha-icon icon="${icon}"></ha-icon>${esc(tr(language,label))}</div><div class="tile-value" data-more-info="${esc(main.id)}">${!primary.id?secondaryMarkup:""}${esc(main.display)}</div>${primary.id&&secondary.id?`<div class="traffic-subvalue" data-more-info="${esc(secondary.id)}">${secondaryMarkup}${esc(secondary.display)}</div>`:""}</div>`;
+      };
+      const tiles=[...first,combined(amount,precip,"precipitation","mdi:weather-rainy"),combined(wind,dir,"wind_speed","mdi:weather-windy",compassFor(dir)),...rest].join("");
       const dot=this._config.show_freshness!==false?`<span class="dot ${t.status}"></span>`:"";
-      const times=[
-        s.fields.measure_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.measure_time)}">${dot}${esc(tr(language,"traffic_measured"))}: ${esc(fmtTime(t.measured))}</div>`:"",
-        s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${t.basis==="modified"?dot:""}${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"",
-        t.measured===null&&t.modified===null?`<div class="traffic-meta">${dot}${esc(tr(language,"traffic_ha_updated"))}: ${esc(fmtTime(t.updated))}</div>`:""
-      ].join("");
-      return `<div class="traffic-station"><div class="traffic-station-name">${esc(s.name)}</div><div class="traffic-grid">${tiles}</div>${times}</div>`;
+      const timeKey=t.basis==="measurement"?"traffic_measured":t.basis==="modified"?"traffic_modified":"traffic_ha_updated";
+      const timestamp=t.basis==="measurement"?t.measured:t.basis==="modified"?t.modified:t.updated;
+      const timeEntity=t.basis==="measurement"?s.fields.measure_time:t.basis==="modified"?s.fields.modified_time:null;
+      const timeText=fmtTime(timestamp);
+      const camera=matchCamera(s,r.cameras,this._config.traffic_cameras);
+      const open=Boolean(camera&&this._trafficOpen.has(s.id));
+      const toggle=camera?`<button class="traffic-camera-toggle" data-traffic-camera="${esc(s.id)}" aria-expanded="${open}" aria-label="${esc(tr(language,open?"traffic_camera_hide":"traffic_camera_show"))}" title="${esc(tr(language,open?"traffic_camera_hide":"traffic_camera_show"))}"><ha-icon icon="${open?"mdi:camera-off-outline":"mdi:camera-outline"}"></ha-icon></button>`:"";
+      let panel="";
+      if(open){
+        const src=cameraPicture(camera,this._hass);
+        const st=trafficState(this._hass,camera.entityId);
+        const photo=Date.parse(trafficState(this._hass,camera.fields.photo_time)?.state);
+        const direction=trafficState(this._hass,camera.fields.direction);
+        const description=st?.attributes?.location||st?.attributes?.description||"";
+        panel=`<div class="traffic-camera-panel"><div class="traffic-station-name">${esc(camera.name)}</div>${src?`<img data-traffic-image="${esc(s.id)}" data-more-info="${esc(camera.entityId)}" data-src="${esc(src)}" alt="${esc(camera.name)}"><div class="traffic-camera-error" hidden>${esc(tr(language,"traffic_camera_unavailable"))}</div>`:`<div class="traffic-camera-error">${esc(tr(language,"traffic_camera_unavailable"))}</div>`}<div class="traffic-meta">${esc(tr(language,"traffic_photo_time"))}: ${esc(fmtTime(photo))}${direction?" · "+esc(tr(language,"traffic_camera_direction"))+": "+esc(direction.state)+"°":""}</div>${description?`<div class="traffic-camera-description">${esc(description)}</div>`:""}</div>`;
+      }
+      const secondTime=t.basis==="measurement"&&s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"";
+      return `<div class="traffic-station"><div class="traffic-station-name"><span>${esc(s.name)}</span><div class="traffic-station-tools"><span class="traffic-meta" title="${esc(tr(language,timeKey))}" ${timeEntity?`data-more-info="${esc(timeEntity)}"`:""}>${dot}${esc(timeText)}</span>${toggle}</div></div><div class="traffic-grid">${tiles}</div>${secondTime}${panel}</div>`;
     }).join("");
     return header+stations+`<div class="traffic-attribution">Data provided by Trafikverket</div>`;
   }
@@ -2693,7 +2733,22 @@ export class WeatherCentralCard extends HTMLElement {
         )}`;
     }
 
+    const previousImages=new Map([...this.shadowRoot.querySelectorAll("img[data-traffic-image]")].map(img=>[img.dataset.trafficImage,img]));
     this.shadowRoot.innerHTML =
       `<style>${CSS}</style><ha-card style="${cardStyle}">${body}</ha-card>`;
+    for(const img of this.shadowRoot.querySelectorAll("img[data-traffic-image]")){
+      const old=previousImages.get(img.dataset.trafficImage);
+      const error=img.nextElementSibling;
+      const updateError=failed=>{img.hidden=failed;if(error)error.hidden=!failed;};
+      if(old&&old.getAttribute("src")===img.dataset.src){
+        img.replaceWith(old);
+        old.onload=()=>{old.hidden=false;if(error)error.hidden=true;};
+        old.onerror=()=>{old.hidden=true;if(error)error.hidden=false;};
+        if(old.complete&&old.naturalWidth===0){old.hidden=true;if(error)error.hidden=false;}
+      }else{
+        img.onload=()=>updateError(false);img.onerror=()=>updateError(true);
+        img.src=img.dataset.src;
+      }
+    }
   }
 }

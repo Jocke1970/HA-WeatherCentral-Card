@@ -1,3 +1,4 @@
+import { TrafficReader } from "./traffic.js";
 import { languageFor, tr } from "./i18n.js";
 import { EXTRA_DEFAULTS } from "./extras.js";
 import { backendMode } from "./backend.js";
@@ -60,6 +61,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
     this._hass = null;
     this._config = {};
     this._rendered = false;
+    this._traffic = new TrafficReader(() => { if(this._config?.view==="traffic_weather") this._render(); });
 
     this.shadowRoot.addEventListener(
       "change",
@@ -74,6 +76,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    if(this._config?.view==="traffic_weather") this._traffic.refresh(hass);
 
     if (!this._rendered) {
       this._render();
@@ -102,8 +105,11 @@ export class WeatherCentralCardEditor extends HTMLElement {
       ...(config || {}),
     };
 
+    if(this._config.view==="traffic_weather") this._traffic.refresh(this._hass);
     this._render();
   }
+
+  disconnectedCallback(){this._traffic.disconnect();}
 
   _emit(next) {
     this._config = next;
@@ -197,6 +203,14 @@ export class WeatherCentralCardEditor extends HTMLElement {
 
     if (!field) return;
 
+    if(element?.dataset?.trafficStation){
+      const id=element.dataset.trafficStation;
+      const overrides={...(this._config.traffic_cameras||{})};
+      if(element.value==="") delete overrides[id]; else overrides[id]=element.value;
+      const next={...this._config,traffic_cameras:overrides};
+      if(!Object.keys(overrides).length) delete next.traffic_cameras;
+      this._emit(next);return;
+    }
     if (element?.dataset?.overviewIndex != null) {
       this._setOverviewMetric(
         Number(element.dataset.overviewIndex),
@@ -375,6 +389,14 @@ export class WeatherCentralCardEditor extends HTMLElement {
     }).join("");
 
     if (traffic) {
+      this._traffic.refresh(this._hass);
+      const safe=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+      const cameraRows=this._traffic.stations.map(s=>{
+        const selected=config.traffic_cameras?.[s.id]||"";
+        const options=this._traffic.cameras.map(c=>`<option value="${safe(c.entityId)}" ${selected===c.entityId?"selected":""}>${safe(c.name)}</option>`).join("");
+        const missing=selected&&selected!=="none"&&!this._traffic.cameras.some(c=>c.entityId===selected)?`<option value="${safe(selected)}" selected>${safe(selected)}</option>`:"";
+        return `<div class="row"><label>${safe(s.name)}</label><select data-traffic-station="${safe(s.id)}"><option value="">${tr(language,"traffic_camera_auto")}</option><option value="none" ${selected==="none"?"selected":""}>${tr(language,"traffic_camera_none")}</option>${options}${missing}</select></div>`;
+      }).join("");
       this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="wrap">        <div class="row">
           <label>${tr(language, "editor_view")}</label>
           <select data-field="view">
@@ -417,7 +439,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
             </option>
           </select>
         </div>
-      <div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div></div>`;
+      <div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div><div class="toggle"><span>${tr(language,"editor_dynamic_backgrounds")}</span><input data-field="dynamic_backgrounds" type="checkbox" ${config.dynamic_backgrounds!==false?"checked":""}></div><details><summary>${tr(language,"traffic_camera_settings")}</summary>${cameraRows}</details></div>`;
       this._rendered=true;
       return;
     }

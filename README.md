@@ -49,3 +49,6 @@ Separate optional view of enabled native Trafikverket weather station sensors. S
 Road weather UI polish (2026.12.0b3): responsive compact grid, temperature-dependent tints (obey dynamic_backgrounds), and compass arrow pointing toward the meteorological wind-from bearing. Temperature colors indicate temperature only, not verified ice risk.
 
 Road temperatures from 0 to +0.5 °C inclusive show a near-freezing warning. Negative temperatures remain blue. This is a temperature cue, not proof of slippery roads.
+
+## Road weather cameras (dev)
+Native Trafikverket Camera entities are matched to stations by exact normalized names (including optional Trafikplats prefix). Ambiguous matches are left unassigned; the visual editor supports manual selection or none, stored in traffic_cameras by station device ID. Click the station camera button to expand the latest local HA camera proxy image; click the image for HA more-info. Photo time and camera direction are distinct from weather measurements; no external image URLs or stored tokens. Pictures are not requested while closed. Combined wind and precipitation tiles retain native sensor more-info targets. Runtime testing pending.
