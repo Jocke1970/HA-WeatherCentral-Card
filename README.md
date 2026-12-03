@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b3 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
+**2026.12.0b4 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b3`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b4`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -50,5 +50,5 @@ Road weather UI polish (2026.12.0b3): responsive compact grid, temperature-depen
 
 Road temperatures from 0 to +0.5 °C inclusive show a near-freezing warning. Negative temperatures remain blue. This is a temperature cue, not proof of slippery roads.
 
-## Road weather cameras (dev)
+## Road weather cameras (2026.12.0b4)
 Native Trafikverket Camera entities are matched to stations by exact normalized names (including optional Trafikplats prefix). Ambiguous matches are left unassigned; the visual editor supports manual selection or none, stored in traffic_cameras by station device ID. Click the station camera button to expand the latest local HA camera proxy image; click the image for HA more-info. Photo time and camera direction are distinct from weather measurements; no external image URLs or stored tokens. Pictures are not requested while closed. Combined wind and precipitation tiles retain native sensor more-info targets. Runtime testing pending.

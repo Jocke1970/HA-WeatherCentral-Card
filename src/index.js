@@ -3,7 +3,7 @@ import { WeatherCentralCardEditor } from "./editor.js";
 
 const TAG = "weather-central-card";
 const EDITOR_TAG = "weather-central-card-editor";
-const VERSION = "2026.12.0-dev.4";
+const VERSION = "2026.12.0b4";
 
 if (!customElements.get(EDITOR_TAG)) {
   customElements.define(
