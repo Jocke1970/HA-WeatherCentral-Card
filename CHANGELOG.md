@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.0b4
+
+- Combined precipitation and wind measurements in compact road-weather tiles, preserving the compass and freezing-point warning.
+- Right-aligned station freshness and timestamp.
+- Automatic matching of native Trafikverket Camera entities by exact normalized station name; ambiguous matches remain unassigned.
+- Optional manual camera selection or explicit disable per station in the visual editor.
+- Expandable camera still image using the local HA camera proxy, with photo timestamp, direction and location description. Click image for HA more-info.
+- No image requests from closed station camera panels; reuse the loaded image across unrelated sensor updates.
+- Regression tests for station matching, camera registry metadata, local proxy validation and inactive cameras.
+- Compatible with WeatherCentral Python 2026.12.0b1. Real HA camera and layout verification pending.
+
 ## 2026.12.0b3
 
 - More compact road weather station cards with a responsive grid, smaller tiles and reduced spacing.

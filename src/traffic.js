@@ -1,5 +1,6 @@
 // Separate optional view of native Trafikverket station measurements.
 const DOMAIN = "trafikverket_weatherstation";
+const CAMERA_DOMAIN = "trafikverket_camera";
 export const FIELDS = [
   ["road_temp","traffic_road_temp","mdi:road-variant"],
   ["air_temp","traffic_air_temp","mdi:thermometer"],
@@ -56,7 +57,7 @@ export function readTimes(station,hass,now=Date.now()) {
 }
 export class TrafficReader {
   constructor(onChange) {
-    this.onChange=onChange; this.stations=[]; this.status="idle";
+    this.onChange=onChange; this.stations=[]; this.cameras=[]; this.status="idle";
     this.lastAttempt=-Infinity; this.pending=null; this.generation=0;
   }
   refresh(hass,now=Date.now()) {
@@ -70,13 +71,13 @@ export class TrafficReader {
     ])).then(([entities,devices])=>{
       if (g!==this.generation) return;
       if (!Array.isArray(entities)||!Array.isArray(devices)) throw Error("Invalid registry");
-      this.stations=discoverStations(entities,devices); this.status="ready";
+      this.stations=discoverStations(entities,devices); this.cameras=discoverCameras(entities,devices); this.status="ready";
     }).catch(()=>{if(g===this.generation)this.status="error";})
       .finally(()=>{if(g===this.generation){this.pending=null;this.onChange();}});
     return this.pending;
   }
   disconnect() {
-    this.generation++;this.pending=null;this.lastAttempt=-Infinity;this.status="idle";this.stations=[];
+    this.generation++;this.pending=null;this.lastAttempt=-Infinity;this.status="idle";this.stations=[];this.cameras=[];
   }
 }
 
@@ -102,4 +103,48 @@ export function trafficTemperatureVisual(value, unit, road = false) {
   if (c <= 22) return {color:"#f9a825",tint:"rgba(255,193,7,0.12)"};
   if (c <= 28) return {color:"#fb8c00",tint:"rgba(255,152,0,0.15)"};
   return {color:"#e53935",tint:"rgba(244,67,54,0.16)"};
+}
+
+const cameraKeys = new Set(["photo_time","direction","status","active","camera_type","modified"]);
+export function discoverCameras(entities, devices) {
+  const names = new Map(devices.map(d=>[d.id,d.name_by_user || d.name]));
+  const enabled=entities.filter(e=>e.platform===CAMERA_DOMAIN&&!e.disabled_by);
+  return enabled.filter(e=>e.entity_id?.startsWith("camera.")).map(e=>{
+    const id=e.device_id||e.config_entry_id;
+    const fields={};
+    for(const s of enabled) {
+      if(!id || (s.device_id||s.config_entry_id)!==id || !/^(sensor|binary_sensor)\./.test(s.entity_id||"")) continue;
+      const prefix=s.config_entry_id?s.config_entry_id+"_":"";
+      const key=s.translation_key||(prefix&&s.unique_id?.startsWith(prefix)?s.unique_id.slice(prefix.length):null);
+      if(cameraKeys.has(key)) fields[key]=s.entity_id;
+    }
+    return {entityId:e.entity_id,name:names.get(id)||e.name||e.original_name||e.entity_id.slice(7),fields};
+  });
+}
+export function normalizedStationName(name) {
+  return String(name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .replace(/[_-]+/g," ").trim().replace(/^(trafikplats|vaderstation)\s+/,"").replace(/\s+/g," ");
+}
+export function matchCamera(station,cameras,overrides={}) {
+  if(Object.prototype.hasOwnProperty.call(overrides||{},station.id)) {
+    const id=overrides[station.id];
+    return cameras.find(c=>c.entityId===id)||null;
+  }
+  const name=normalizedStationName(station.name);
+  const matches=cameras.filter(c=>name&&normalizedStationName(c.name)===name);
+  return matches.length===1?matches[0]:null;
+}
+/** Only the local authenticated HA camera proxy; never external photo URLs. */
+export function cameraPicture(camera,hass) {
+  const st=readState(hass,camera?.entityId);
+  if(!st || readState(hass,camera.fields.active)?.state==="off") return null;
+  const raw=st.attributes?.entity_picture;
+  if(typeof raw!=="string"||!raw.startsWith("/api/camera_proxy/")) return null;
+  try {
+    const url=new URL(raw,"http://ha.invalid");
+    if(url.origin!=="http://ha.invalid" || url.pathname!=="/api/camera_proxy/"+camera.entityId) return null;
+    const photo=readState(hass,camera.fields.photo_time)?.state;
+    if(photo && Number.isFinite(Date.parse(photo))) url.searchParams.set("wc_photo",photo);
+    return url.pathname+url.search;
+  } catch {return null;}
 }

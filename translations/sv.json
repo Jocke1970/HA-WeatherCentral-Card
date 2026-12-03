@@ -217,5 +217,13 @@
   "traffic_precip_yes": "Nederbörd",
   "traffic_air_temp": "Lufttemperatur",
   "traffic_wind_from": "Riktning vinden kommer från",
-  "traffic_near_freezing": "Nära fryspunkten"
+  "traffic_near_freezing": "Nära fryspunkten",
+  "traffic_camera_show": "Visa kamerabild",
+  "traffic_camera_hide": "Dölj kamerabild",
+  "traffic_camera_unavailable": "Kamerabild saknas",
+  "traffic_photo_time": "Fotograferad",
+  "traffic_camera_direction": "Kamerariktning",
+  "traffic_camera_auto": "Automatiskt",
+  "traffic_camera_none": "Ingen kamera",
+  "traffic_camera_settings": "Kameror (valfritt)"
 }

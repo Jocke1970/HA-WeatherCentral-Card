@@ -217,5 +217,13 @@
   "traffic_precip_yes": "Precipitation",
   "traffic_air_temp": "Air temperature",
   "traffic_wind_from": "Direction the wind comes from",
-  "traffic_near_freezing": "Near freezing"
+  "traffic_near_freezing": "Near freezing",
+  "traffic_camera_show": "Show camera image",
+  "traffic_camera_hide": "Hide camera image",
+  "traffic_camera_unavailable": "Camera image unavailable",
+  "traffic_photo_time": "Photo taken",
+  "traffic_camera_direction": "Camera direction",
+  "traffic_camera_auto": "Automatic",
+  "traffic_camera_none": "No camera",
+  "traffic_camera_settings": "Cameras (optional)"
 }
