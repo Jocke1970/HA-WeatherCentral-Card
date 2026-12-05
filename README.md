@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b4 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
+**2026.12.0b5 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b4`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b5`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -53,5 +53,5 @@ Road temperatures from 0 to +0.5 °C inclusive show a near-freezing warning. Neg
 ## Road weather cameras (2026.12.0b4)
 Native Trafikverket Camera entities are matched to stations by exact normalized names (including optional Trafikplats prefix). Ambiguous matches are left unassigned; the visual editor supports manual selection or none, stored in traffic_cameras by station device ID. Click the station camera button to expand the latest local HA camera proxy image; click the image for HA more-info. Photo time and camera direction are distinct from weather measurements; no external image URLs or stored tokens. Pictures are not requested while closed. Combined wind and precipitation tiles retain native sensor more-info targets. Runtime testing pending.
 
-## Optional regional modules (dev)
+## Optional regional modules (2026.12.0b5)
 WeatherCentral remains international. The card editor discovers enabled station sensors by native HA registry platform. The Road weather view is offered only when a Trafikverket weather station is discovered, regardless of installation country; cameras alone do not enable the station view. Existing YAML and existing edited traffic views remain supported even with missing registry data. HA's configured two-letter country code (when present) is used only for local setup hints and ordering, never to restrict availability. No external geolocation, language-based country guessing, or backend dependency. The editor refreshes discovery at most once per minute while receiving HA updates. Future national modules can extend the regional catalog; only Sweden is implemented.
