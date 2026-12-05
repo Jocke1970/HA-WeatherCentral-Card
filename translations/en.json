@@ -225,5 +225,6 @@
   "traffic_camera_direction": "Camera direction",
   "traffic_camera_auto": "Automatic",
   "traffic_camera_none": "No camera",
-  "traffic_camera_settings": "Cameras (optional)"
+  "traffic_camera_settings": "Cameras (optional)",
+  "traffic_regional_hint": "Optional: add a Trafikverket Weather Station in Home Assistant to enable the Road weather view."
 }
