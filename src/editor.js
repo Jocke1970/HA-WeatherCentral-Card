@@ -1,3 +1,4 @@
+import { regionalModuleOptions } from "./regional.js";
 import { TrafficReader } from "./traffic.js";
 import { languageFor, tr } from "./i18n.js";
 import { EXTRA_DEFAULTS } from "./extras.js";
@@ -61,7 +62,15 @@ export class WeatherCentralCardEditor extends HTMLElement {
     this._hass = null;
     this._config = {};
     this._rendered = false;
-    this._traffic = new TrafficReader(() => { if(this._config?.view==="traffic_weather") this._render(); });
+    this._regionalSignature="";
+    this._traffic = new TrafficReader(() => {
+      if(this._config?.view==="traffic_weather"){
+        const signature=JSON.stringify([this._traffic.stations,this._traffic.cameras,this._traffic.status]);
+        if(signature!==this._regionalSignature){this._regionalSignature=signature;this._render();}
+      } else {
+        this._syncRegionalOptions();
+      }
+    });
 
     this.shadowRoot.addEventListener(
       "change",
@@ -76,12 +85,13 @@ export class WeatherCentralCardEditor extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if(this._config?.view==="traffic_weather") this._traffic.refresh(hass);
+    this._traffic.refresh(hass);
 
     if (!this._rendered) {
       this._render();
     } else {
       this._syncPickers();
+      this._syncRegionalOptions();
     }
   }
 
@@ -105,11 +115,50 @@ export class WeatherCentralCardEditor extends HTMLElement {
       ...(config || {}),
     };
 
-    if(this._config.view==="traffic_weather") this._traffic.refresh(this._hass);
+    this._traffic.refresh(this._hass);
     this._render();
   }
 
-  disconnectedCallback(){this._traffic.disconnect();}
+  connectedCallback(){this._traffic.refresh(this._hass);}
+  disconnectedCallback(){this._traffic.disconnect();this._regionalSignature="";}
+
+  _regionalOptions(){
+    return regionalModuleOptions(this._hass,this._traffic.modules,this._config?.view);
+  }
+
+  _regionalOptionMarkup(language){
+    return this._regionalOptions().filter(m=>m.visible).map(m=>
+      `<option data-regional-view="${m.id}" value="${m.view}" ${this._config.view===m.view?"selected":""}>${tr(language,m.labelKey)}</option>`
+    ).join("");
+  }
+
+  _syncRegionalOptions(){
+    const select=this.shadowRoot.querySelector('select[data-field="view"]');
+    if(!select)return;
+    const language=languageFor(this._hass);
+    const modules=this._regionalOptions();
+    const visible=modules.filter(m=>m.visible);
+    const desired=visible.map(m=>m.view);
+    const existing=[...select.querySelectorAll("option[data-regional-view]")];
+    if(existing.map(o=>o.value).join("|")!==desired.join("|")){
+      const selected=this._config.view;
+      existing.forEach(o=>o.remove());
+      const anchor=[...select.options].find(o=>o.value==="diagnostics");
+      for(const module of visible){
+        const option=select.ownerDocument.createElement("option");
+        option.dataset.regionalView=module.id;
+        option.value=module.view;option.textContent=tr(language,module.labelKey);
+        select.insertBefore(option,anchor||null);
+      }
+      select.value=selected;
+    }
+    const hint=this.shadowRoot.querySelector("[data-regional-hint]");
+    if(hint){
+      const missing=this._traffic.status==="ready"?modules.filter(m=>m.local&&!m.available&&!m.visible):[];
+      hint.textContent=missing.map(m=>tr(language,m.setupHintKey)).join(" ");
+      hint.hidden=!missing.length;
+    }
+  }
 
   _emit(next) {
     this._config = next;
@@ -433,7 +482,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
             <option value="comparison" ${config.view === "comparison" ? "selected" : ""}>
               ${tr(language, "view_comparison")}
             </option>
-            <option value="traffic_weather" ${traffic ? "selected" : ""}>${tr(language,"view_traffic_weather")}</option>
+            ${this._regionalOptionMarkup(language)}
             <option value="diagnostics" ${config.view === "diagnostics" ? "selected" : ""}>
               ${tr(language, "view_diagnostics")}
             </option>
@@ -441,6 +490,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
         </div>
       <div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div><div class="toggle"><span>${tr(language,"editor_dynamic_backgrounds")}</span><input data-field="dynamic_backgrounds" type="checkbox" ${config.dynamic_backgrounds!==false?"checked":""}></div><details><summary>${tr(language,"traffic_camera_settings")}</summary>${cameraRows}</details></div>`;
       this._rendered=true;
+      this._syncRegionalOptions();
       return;
     }
     this.shadowRoot.innerHTML = `
@@ -523,12 +573,14 @@ export class WeatherCentralCardEditor extends HTMLElement {
             <option value="comparison" ${config.view === "comparison" ? "selected" : ""}>
               ${tr(language, "view_comparison")}
             </option>
-            <option value="traffic_weather" ${traffic ? "selected" : ""}>${tr(language,"view_traffic_weather")}</option>
+            ${this._regionalOptionMarkup(language)}
             <option value="diagnostics" ${config.view === "diagnostics" ? "selected" : ""}>
               ${tr(language, "view_diagnostics")}
             </option>
           </select>
         </div>
+
+        <div class="hint" data-regional-hint hidden></div>
 
         <div class="toggle">
           <span>${tr(language, "editor_sources")}</span>
@@ -618,5 +670,6 @@ export class WeatherCentralCardEditor extends HTMLElement {
 
     this._rendered = true;
     this._syncPickers();
+    this._syncRegionalOptions();
   }
 }

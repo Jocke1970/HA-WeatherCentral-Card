@@ -1,3 +1,4 @@
+import { detectRegionalModules } from "./regional.js";
 // Separate optional view of native Trafikverket station measurements.
 const DOMAIN = "trafikverket_weatherstation";
 const CAMERA_DOMAIN = "trafikverket_camera";
@@ -57,7 +58,7 @@ export function readTimes(station,hass,now=Date.now()) {
 }
 export class TrafficReader {
   constructor(onChange) {
-    this.onChange=onChange; this.stations=[]; this.cameras=[]; this.status="idle";
+    this.onChange=onChange; this.stations=[]; this.cameras=[]; this.modules=[]; this.status="idle";
     this.lastAttempt=-Infinity; this.pending=null; this.generation=0;
   }
   refresh(hass,now=Date.now()) {
@@ -71,13 +72,13 @@ export class TrafficReader {
     ])).then(([entities,devices])=>{
       if (g!==this.generation) return;
       if (!Array.isArray(entities)||!Array.isArray(devices)) throw Error("Invalid registry");
-      this.stations=discoverStations(entities,devices); this.cameras=discoverCameras(entities,devices); this.status="ready";
+      this.stations=discoverStations(entities,devices); this.cameras=discoverCameras(entities,devices); this.modules=detectRegionalModules(entities); this.status="ready";
     }).catch(()=>{if(g===this.generation)this.status="error";})
       .finally(()=>{if(g===this.generation){this.pending=null;this.onChange();}});
     return this.pending;
   }
   disconnect() {
-    this.generation++;this.pending=null;this.lastAttempt=-Infinity;this.status="idle";this.stations=[];this.cameras=[];
+    this.generation++;this.pending=null;this.lastAttempt=-Infinity;this.status="idle";this.stations=[];this.cameras=[];this.modules=[];
   }
 }
 

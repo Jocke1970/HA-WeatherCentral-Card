@@ -225,5 +225,6 @@
   "traffic_camera_direction": "Kamerariktning",
   "traffic_camera_auto": "Automatiskt",
   "traffic_camera_none": "Ingen kamera",
-  "traffic_camera_settings": "Kameror (valfritt)"
+  "traffic_camera_settings": "Kameror (valfritt)",
+  "traffic_regional_hint": "Valfritt: lägg till en Trafikverket-väderstation i Home Assistant för att få tillgång till Trafikväder."
 }

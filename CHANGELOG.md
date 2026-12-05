@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.0b5
+
+- Introduce a regional module catalog for optional country-specific views.
+- Show Road weather in the visual editor only when an enabled native Trafikverket weather station sensor is discovered; cameras alone do not enable the view.
+- Use Home Assistant's configured country, where available, for local setup hints and ordering only. Trafikverket remains available outside Sweden.
+- Preserve existing traffic_weather configurations even when registry data or station sensors are unavailable.
+- Refresh registry discovery while editing without unnecessary editor rerenders.
+- No external geolocation, IP lookup, or language-based country inference.
+- Five regression tests for country handling, module availability, existing configurations and registry changes.
+- No Python backend or YAML migration required. Visual editor validation in a live HA installation remains outstanding.
+
 ## 2026.12.0b4
 
 - Combined precipitation and wind measurements in compact road-weather tiles, preserving the compass and freezing-point warning.
