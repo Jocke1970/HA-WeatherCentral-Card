@@ -226,5 +226,14 @@
   "traffic_camera_auto": "Automatiskt",
   "traffic_camera_none": "Ingen kamera",
   "traffic_camera_settings": "Kameror (valfritt)",
-  "traffic_regional_hint": "Valfritt: lägg till en Trafikverket-väderstation i Home Assistant för att få tillgång till Trafikväder."
+  "traffic_regional_hint": "Valfritt: lägg till en Trafikverket-väderstation i Home Assistant för att få tillgång till Trafikväder.",
+  "max_precipitation_rate": "Max intensitet",
+  "provider_data_status": "Datastatus hos leverantör",
+  "provider_last_success": "Senaste lyckade hämtning",
+  "provider_data_age": "Ålder",
+  "provider_status_current": "Aktuell",
+  "provider_status_stale": "Gammal data",
+  "provider_status_no_data": "Ingen data",
+  "provider_status_unknown": "Okänd",
+  "diagnostics_usable": "Aktuella eller åldrande värden"
 }

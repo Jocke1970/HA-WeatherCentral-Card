@@ -42,3 +42,16 @@ test("renamed entity detection and explicit selection",()=>{
   assert.equal(backendEntity(h,{},"snapshot"),"sensor.renamed");
   assert.equal(backendEntity(h,{backend_snapshot_entity:"sensor.explicit"},"snapshot"),"sensor.explicit");
 });
+
+test("provider status diagnostics optional and compatible with older backend",()=>{
+  assert.deepEqual(new BackendReader(hass,{}).providerHealth(),[]);
+  const updated={...snap,provider_health:{"weather.a":{entity_id:"sensor.renamed_status",state:"stale",age_minutes:120,ttl_minutes:90,last_success_at:"2026-12-10T18:00:00+00:00"}}};
+  const r=new BackendReader({states:{"sensor.weathercentral_snapshot":state(updated)}},{});
+  assert.deepEqual(r.providerHealth(),[{source:"A",entityId:"sensor.renamed_status",state:"stale",age:120,ttl:90,lastSuccess:"2026-12-10T18:00:00+00:00"}]);
+});
+test("stale rate does not mask fresh amount",()=>{
+  const updated={...snap,readings:{precipitation_rate:{value:1,unit:"mm/h",freshness:"stale"},precipitation:{value:0,unit:"mm",freshness:"fresh"}}};
+  const r=new BackendReader({states:{"sensor.weathercentral_snapshot":state(updated)}},{});
+  assert.equal(r.resolve("precipitation").sourceUnit,"mm");
+  assert.equal(r.resolve("precipitation").value,0);
+});
