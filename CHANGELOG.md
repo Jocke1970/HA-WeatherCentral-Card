@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.0b6
+
+- Stronger severity colors in compact Frost & ice tiles, including red icon and label for high risk.
+- Keep severity icon/text colors when dynamic backgrounds are disabled.
+- Optional upstream provider status panel in diagnostics: last successful fetch, age and TTL.
+- Separate data coverage from fresh/aging reading counts.
+- Distinguish maximum precipitation rate (mm/h) from interval precipitation (mm), preserving compatibility with older backend versions.
+- Prefer fresh precipitation evidence over stale readings.
+- Four additional regression tests for risk presentation and provider diagnostics.
+- Recommended backend 2026.12.0b3; older backend versions remain supported. Live HA visual verification remains outstanding.
+
 ## 2026.12.0b5
 
 - Introduce a regional module catalog for optional country-specific views.
