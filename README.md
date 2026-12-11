@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b5 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
+**2026.12.0b6 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b5`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b6`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -55,3 +55,6 @@ Native Trafikverket Camera entities are matched to stations by exact normalized 
 
 ## Optional regional modules (2026.12.0b5)
 WeatherCentral remains international. The card editor discovers enabled station sensors by native HA registry platform. The Road weather view is offered only when a Trafikverket weather station is discovered, regardless of installation country; cameras alone do not enable the station view. Existing YAML and existing edited traffic views remain supported even with missing registry data. HA's configured two-letter country code (when present) is used only for local setup hints and ordering, never to restrict availability. No external geolocation, language-based country guessing, or backend dependency. The editor refreshes discovery at most once per minute while receiving HA updates. Future national modules can extend the regional catalog; only Sweden is implemented.
+
+## Risk and provider diagnostics (2026.12.0b6)
+Compact frost severity uses the detail panel's palette with a stronger high-risk red tint, and a colored icon and label even if dynamic backgrounds are disabled. The backend provider health panel shows actual upstream status, last success, age and TTL if supplied; older backends omit this panel. Coverage and freshness counts are separate. Frost metrics distinguish mm/h from interval amounts in mm.

@@ -1,3 +1,4 @@
+import { frostVisual, frostPrecipitationMetric } from "./risk_visual.js";
 import { PARAM_META, PARAMS, formatValue, windDirection } from "./core.js";
 import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
@@ -12,7 +13,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0b5";
+const VERSION = "2026.12.0b6";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -214,17 +215,6 @@ function auroraVisual(value) {
   if (value < 40) return { color: "#5e35b1", tint: "rgba(94,53,177,0.12)" };
   if (value < 70) return { color: "#00897b", tint: "rgba(0,137,123,0.12)" };
   return { color: "#43a047", tint: "rgba(67,160,71,0.14)" };
-}
-
-function frostTint(level, known = true) {
-  if (!known) return "rgba(120,144,156,0.03)";
-  return [
-    "rgba(67,160,71,0.030)",
-    "rgba(3,155,229,0.045)",
-    "rgba(251,140,0,0.055)",
-    "rgba(229,57,53,0.060)",
-    "rgba(142,36,170,0.070)",
-  ][Math.max(0, Math.min(4, Number(level) || 0))];
 }
 
 function fireTint(value, known = true) {
@@ -1810,10 +1800,7 @@ export class WeatherCentralCard extends HTMLElement {
             ? "#00acc1"
             : "#039be5";
 
-    const rainUnit =
-      ["legacy_hourly", "provider_hourly_sensors"].includes(data.forecastSourceKind)
-        ? "mm/h"
-        : "mm";
+    const rainMetric=frostPrecipitationMetric(data);
 
     return `
       <div class="risk-detail" style="background:${this._tint(info.tint)}">
@@ -1853,9 +1840,9 @@ export class WeatherCentralCard extends HTMLElement {
           )}
           ${this._riskMetric(
             "mdi:weather-rainy",
-            tr(language, "max_rain"),
-            Number.isFinite(data.maxRain)
-              ? `${formatValue(data.maxRain, 1)} ${rainUnit}`
+            tr(language, rainMetric.key),
+            Number.isFinite(rainMetric.value)
+              ? `${formatValue(rainMetric.value, 1)} ${rainMetric.unit}`
               : "–",
             "#039be5"
           )}
@@ -2059,6 +2046,8 @@ export class WeatherCentralCard extends HTMLElement {
       data.frost.available ? (frostLabels[data.frost.level] || frostLabels[0]) : ["mdi:help-circle-outline", "missing"];
 
     const frostKnown = data.frost.available === true;
+    const frostStyle=frostVisual(data.frost.level,frostKnown);
+    const frostColor=frostStyle.color?`color:${frostStyle.color}`:"";
     const fireKnown = data.fire.available === true;
     const thunderKnown = data.thunder.available === true;
 
@@ -2089,10 +2078,10 @@ export class WeatherCentralCard extends HTMLElement {
         ${esc(tr(language, "view_risks"))}
       </div>
       <div class="risk-grid">
-        <div class="risk-card" style="background:${this._tint(frostTint(data.frost.level, frostKnown))}"${data.frost.entityId ? ` data-more-info="${esc(data.frost.entityId)}"` : ""}>
-          <ha-icon class="risk-icon" icon="${frostInfo[0]}"></ha-icon>
+        <div class="risk-card" style="background:${this._tint(frostStyle.tint)}"${data.frost.entityId ? ` data-more-info="${esc(data.frost.entityId)}"` : ""}>
+          <ha-icon class="risk-icon" icon="${frostInfo[0]}" style="${frostColor}"></ha-icon>
           <div class="risk-name">${esc(tr(language, "frost_ice"))}</div>
-          <div class="risk-state">${esc(frostText)}</div>
+          <div class="risk-state" style="${frostColor}">${esc(frostText)}</div>
           <div class="extra-sub">${Number.isFinite(data.frost.minTemp) ? `${esc(tr(language, "minimum"))}: ${formatValue(data.frost.minTemp, 1)} °C` : ""}</div>
           ${this._extraMeta(data.frost, language)}
         </div>
@@ -2570,6 +2559,16 @@ export class WeatherCentralCard extends HTMLElement {
       (item) => item.reading
     ).length;
 
+    const usable=resolved.filter(({reading})=>reading&&["fresh","aging"].includes(reading.freshness?.status)).length;
+    const health=this._backend?.providerHealth()||[];
+    const healthRows=health.map(h=>{
+      const dot={current:"fresh",stale:"stale",no_data:"stale",unknown:"unknown"}[h.state];
+      const time=h.lastSuccess?Date.parse(h.lastSuccess):NaN;
+      const stamp=Number.isFinite(time)?new Date(time).toLocaleString(language==="sv"?"sv-SE":"en-GB",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"–";
+      const age=h.age===null?"–":formatValue(h.age,0)+" min";
+      const ttl=h.ttl===null?"–":formatValue(h.ttl,0)+" min";
+      return `<div class="diag-row" data-more-info="${esc(h.entityId)}"><div><div class="diag-name">${esc(h.source)}</div><div class="diag-sub">${esc(tr(language,"provider_last_success"))}: ${esc(stamp)}</div><div class="diag-sub">${esc(h.entityId)}</div></div><div class="diag-value"><div class="meta"><span class="dot ${dot}"></span>${esc(tr(language,"provider_status_"+h.state))}</div><div class="diag-sub">${esc(tr(language,"provider_data_age"))}: ${esc(age)}</div><div class="diag-sub">TTL: ${esc(ttl)}</div></div></div>`;
+    }).join("");
     const rows = resolved.map(({ param, reading }) => {
       const value = reading
         ? esc(
@@ -2612,8 +2611,9 @@ export class WeatherCentralCard extends HTMLElement {
       </div>
       <div class="secondary" style="margin-bottom:8px">
         ${esc(tr(language, "data_coverage"))}: <b>${available}/${PARAMS.length}</b>
-        · ${esc(provider.label)} · ${VERSION}
+        · ${esc(provider.label)} · ${VERSION}<br>${esc(tr(language,"diagnostics_usable"))}: <b>${usable}/${PARAMS.length}</b>
       </div>
+      ${healthRows?`<div class="diag" style="margin-bottom:10px"><div class="diag-name">${esc(tr(language,"provider_data_status"))}</div>${healthRows}</div>`:""}
       <div class="diag">${rows}</div>
     `;
   }

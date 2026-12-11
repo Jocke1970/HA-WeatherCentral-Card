@@ -40,6 +40,18 @@ export class BackendReader {
     const data = attrs(this.state("snapshot"));
     return shape.snapshot(data) ? data : null;
   }
+  providerHealth() {
+    const data=this.snapshot();
+    return (data?.source_order||[]).flatMap(id=>{
+      const h=data.provider_health?.[id];
+      if(!h || typeof h!=="object") return [];
+      const state=["current","stale","no_data"].includes(h.state)?h.state:"unknown";
+      return [{source:data.providers?.[id]?.label||id,entityId:h.entity_id||id,state,
+        lastSuccess:typeof h.last_success_at==="string"?h.last_success_at:null,
+        age:Number.isFinite(h.age_minutes)&&h.age_minutes>=0?h.age_minutes:null,
+        ttl:Number.isFinite(h.ttl_minutes)&&h.ttl_minutes>0?h.ttl_minutes:null}];
+    });
+  }
   baseProvider() {
     const data = this.snapshot(), id = data?.source_order?.[0];
     const p = data?.providers?.[id];
@@ -47,7 +59,11 @@ export class BackendReader {
   }
   resolve(param) {
     const readings = this.snapshot()?.readings;
-    const item = param === "precipitation" ? (readings?.precipitation_rate || readings?.precipitation) : readings?.[param];
+    const rate=readings?.precipitation_rate, amount=readings?.precipitation;
+    // Keep distinct units; prefer a usable current rate, then usable amount,
+    // before showing stale evidence. Never convert or average them.
+    const rain=[rate,amount].filter(r=>Number.isFinite(r?.value));
+    const item = param === "precipitation" ? (rain.find(r=>r.freshness!=="stale")||rain[0]) : readings?.[param];
     if (!Number.isFinite(item?.value)) return null;
     return {
       param, value: item.value, entityId: item.source_entity,
