@@ -1,3 +1,4 @@
+import { collapsible } from "./expansion.js";
 import { regionalModuleOptions } from "./regional.js";
 import { TrafficReader } from "./traffic.js";
 import { languageFor, tr } from "./i18n.js";
@@ -276,7 +277,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
     }
 
     if (
-      ["show_sources", "show_freshness", "use_fallbacks", "dynamic_backgrounds"].includes(field)
+      ["show_sources", "show_freshness", "use_fallbacks", "dynamic_backgrounds", "start_expanded", "remember_expanded"].includes(field)
     ) {
       this._setField(field, Boolean(element.checked));
       return;
@@ -326,6 +327,15 @@ export class WeatherCentralCardEditor extends HTMLElement {
           picker.includeDomains = ["sensor"];
         }
       });
+  }
+
+  _expansionOptions(config, language) {
+    if (!collapsible(config.view)) return "";
+    return `
+      <label class="toggle"><span>${tr(language, "editor_start_expanded")}</span><input data-field="start_expanded" type="checkbox" ${config.start_expanded === true ? "checked" : ""}></label>
+      <label class="toggle"><span>${tr(language, "editor_remember_expanded")}</span><input data-field="remember_expanded" type="checkbox" ${config.remember_expanded === true ? "checked" : ""}></label>
+      <div class="hint">${tr(language, "editor_expansion_hint")}</div>
+    `;
   }
 
   _render() {
@@ -488,7 +498,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
             </option>
           </select>
         </div>
-      <div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div><div class="toggle"><span>${tr(language,"editor_dynamic_backgrounds")}</span><input data-field="dynamic_backgrounds" type="checkbox" ${config.dynamic_backgrounds!==false?"checked":""}></div><details><summary>${tr(language,"traffic_camera_settings")}</summary>${cameraRows}</details></div>`;
+      ${this._expansionOptions(config, language)}<div class="hint">${tr(language,"traffic_editor_hint")}</div><div class="toggle"><span>${tr(language,"editor_freshness")}</span><input data-field="show_freshness" type="checkbox" ${config.show_freshness!==false?"checked":""}></div><div class="toggle"><span>${tr(language,"editor_dynamic_backgrounds")}</span><input data-field="dynamic_backgrounds" type="checkbox" ${config.dynamic_backgrounds!==false?"checked":""}></div><details><summary>${tr(language,"traffic_camera_settings")}</summary>${cameraRows}</details></div>`;
       this._rendered=true;
       this._syncRegionalOptions();
       return;
@@ -580,6 +590,7 @@ export class WeatherCentralCardEditor extends HTMLElement {
           </select>
         </div>
 
+        ${this._expansionOptions(config, language)}
         <div class="hint" data-regional-hint hidden></div>
 
         <div class="toggle">

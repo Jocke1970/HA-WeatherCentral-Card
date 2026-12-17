@@ -1,10 +1,11 @@
+import { VIEW_ICONS, collapsible, expansionKey, initialExpanded, rememberExpanded, formatRange } from "./expansion.js";
 import { frostVisual, frostPrecipitationMetric } from "./risk_visual.js";
 import { PARAM_META, PARAMS, formatValue, windDirection } from "./core.js";
 import { languageFor, tr } from "./i18n.js";
 import { WeatherValueResolver } from "./resolver.js";
 import { ForecastSeriesManager } from "./forecast.js";
 import { BackendReader, backendMode, backendEntity } from "./backend.js";
-import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes, windBearing, trafficTemperatureVisual, matchCamera, cameraPicture } from "./traffic.js";
+import { TrafficReader, FIELDS as TRAFFIC_FIELDS, readState as trafficState, readTimes, windBearing, temperatureC, trafficTemperatureVisual, matchCamera, cameraPicture } from "./traffic.js";
 import {
   getSkyData,
   getRiskData,
@@ -13,7 +14,7 @@ import {
   getComparisonData,
 } from "./extras.js";
 
-const VERSION = "2026.12.0b6";
+const VERSION = "2026.12.0b7";
 
 const ICONS = {
   "clear-night": "mdi:weather-night",
@@ -91,6 +92,17 @@ const CSS = `
   .dot.stale{background:var(--error-color,#e53935)}
   .dot.unknown{background:var(--disabled-text-color,#9e9e9e)}
   .fallback{opacity:.9}
+  ha-card.expandable{padding:0}
+  .card-toggle{box-sizing:border-box;width:100%;min-height:54px;padding:12px 14px;display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--primary-text-color);font:inherit;text-align:left;cursor:pointer}
+  .card-toggle:focus-visible{outline:2px solid var(--primary-color);outline-offset:-3px;border-radius:var(--ha-card-border-radius,12px)}
+  .card-toggle-icon{--mdc-icon-size:22px;color:var(--primary-color);flex:none}
+  .card-toggle-label{font-size:15px;font-weight:650;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+  .card-toggle-values{display:flex;flex:1;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;text-align:right;font-size:12px;font-weight:600;line-height:1.3}
+  .card-toggle-value{display:inline-flex;align-items:center;gap:4px;max-width:100%;overflow-wrap:anywhere}
+  .card-chevron{--mdc-icon-size:20px;flex:none;color:var(--secondary-text-color);transition:transform .15s ease}
+  .card-toggle[aria-expanded="true"] .card-chevron{transform:rotate(180deg)}
+  .card-details{padding:12px 14px 14px;border-top:1px solid var(--divider-color)}
+  .card-details[hidden]{display:none}
   .section-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:650;margin-bottom:12px}
   .section-title ha-icon{--mdc-icon-size:23px;color:var(--primary-color)}
   .diag{display:grid;gap:7px}
@@ -332,8 +344,16 @@ export class WeatherCentralCard extends HTMLElement {
     this._traffic = new TrafficReader(() => this._scheduleRender());
     this._trafficOpen = new Set();
     this._scheduled = false;
+    this._expanded = false;
+    this._expansionKey = null;
 
     this.shadowRoot.addEventListener("click", (event) => {
+      if (event.target.closest?.("[data-card-toggle]")) {
+        this._expanded = !this._expanded;
+        rememberExpanded(this._config, this._expansionKey, this._expanded, this._expansionStorage());
+        this._scheduleRender();
+        return;
+      }
       const cameraToggle=event.target.closest?.("[data-traffic-camera]");
       if(cameraToggle){
         const id=cameraToggle.dataset.trafficCamera;
@@ -426,12 +446,24 @@ export class WeatherCentralCard extends HTMLElement {
         "precipitation",
       ],
       recovery_grace_seconds: 120,
+      start_expanded: false,
+      remember_expanded: false,
       ...config,
     };
 
+    const key = expansionKey(this._config, globalThis.location?.pathname || "");
+    if (key !== this._expansionKey) {
+      this._expansionKey = key;
+      this._expanded = initialExpanded(this._config, key, this._expansionStorage());
+    }
     this._syncDataReaders();
     this._updateForecastSubscriptions();
     this._scheduleRender();
+  }
+
+  _expansionStorage() {
+    // Access to localStorage itself may throw (private or restricted contexts).
+    try { return globalThis.localStorage; } catch { return undefined; }
   }
 
   set hass(hass) {
@@ -494,6 +526,7 @@ export class WeatherCentralCard extends HTMLElement {
   }
 
   getCardSize() {
+    if (collapsible(this._config.view) && !this._expanded) return 1;
     return this._config.view === "diagnostics" ? 5 : 4;
   }
 
@@ -1143,7 +1176,7 @@ export class WeatherCentralCard extends HTMLElement {
         + `<text x="${p.x}" y="${height - 12}" text-anchor="middle" font-size="9.5" fill="var(--secondary-text-color)">${esc(p.time)}</text>`;
     }).join("");
 
-    return `<div class="forecast-head"><div class="section-title" style="margin:0"><ha-icon icon="mdi:thermometer"></ha-icon>${esc(tr(language, "view_temperature"))}</div><div class="forecast-sub">${esc(tr(language, "next_12_hours"))}</div></div>`
+    return `<div class="forecast-head"><div class="forecast-sub">${esc(tr(language, "next_12_hours"))}</div></div>`
       + `<svg class="temp-chart" viewBox="0 0 ${width} ${height}">`
       + `<line x1="${left}" y1="${height-bottom}" x2="${width-right}" y2="${height-bottom}" stroke="var(--divider-color)" stroke-width="1"/>`
       + `<polyline points="${polyline}" fill="none" stroke="var(--primary-color)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>${labels}</svg>`
@@ -1391,9 +1424,6 @@ export class WeatherCentralCard extends HTMLElement {
 
     return `
       <div class="forecast-head">
-        <div class="section-title" style="margin:0">
-          ${esc(tr(language, "view_precipitation"))}
-        </div>
         <div class="forecast-sub">
           ${esc(tr(language, "next_12_hours"))}
         </div>
@@ -1422,7 +1452,7 @@ export class WeatherCentralCard extends HTMLElement {
       return `<div class="day" style="background:${this._tint(visual.tint)}"><div class="day-name">${esc(name)}</div><div class="day-date">${esc(date)}</div><ha-icon style="color:${visual.color}" icon="${iconForCondition(entry.condition)}"></ha-icon><div class="day-condition" style="color:${visual.color}">${esc(entry.condition ? tr(language, entry.condition) : "–")}</div><div class="day-temp">${esc(high)}<span class="day-low">${esc(low)}</span></div><div class="hour-sub">💧 ${esc(rain)}</div></div>`;
     }).join("");
 
-    return `<div class="forecast-head"><div class="section-title" style="margin:0"><ha-icon icon="mdi:calendar-week"></ha-icon>${esc(tr(language, "view_forecast"))}</div><div class="forecast-sub">${esc(tr(language, "today_plus_6"))}</div></div>`
+    return `<div class="forecast-head"><div class="forecast-sub">${esc(tr(language, "today_plus_6"))}</div></div>`
       + `<div class="forecast-days">${cells}</div>`
       + this._seriesMeta(series, language);
   }
@@ -1465,10 +1495,6 @@ export class WeatherCentralCard extends HTMLElement {
     const humidity = this._resolver.resolve("humidity");
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:weather-windy"></ha-icon>
-        ${esc(tr(language, "view_wind"))}
-      </div>
       <div class="wind-grid">
         ${this._windTile("wind_speed", wind, language)}
         ${this._windTile("wind_gust", gust, language)}
@@ -1554,10 +1580,6 @@ export class WeatherCentralCard extends HTMLElement {
     }
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:gauge"></ha-icon>
-        ${esc(tr(language, "view_pressure"))}
-      </div>
 
       ${pressure
         ? `<div class="main pressure-main"><div>
@@ -1653,10 +1675,6 @@ export class WeatherCentralCard extends HTMLElement {
       ["mdi:moon-waning-crescent", "missing"];
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:weather-sunset"></ha-icon>
-        ${esc(tr(language, "view_sky"))}
-      </div>
 
       <div class="extra-grid">
         <div class="extra-tile" style="background:${this._tint(sunUp ? "rgba(249,168,37,0.08)" : "rgba(126,87,194,0.08)")}"${data.sun?.entityId ? ` data-more-info="${esc(data.sun.entityId)}"` : ""}>
@@ -2026,15 +2044,17 @@ export class WeatherCentralCard extends HTMLElement {
     `;
   }
 
-  _risks(language) {
+  _riskData() {
     const hourly = this._hourlySeries();
-    const data = getRiskData(
+    return getRiskData(
       this._hass,
       this._config,
       hourly,
       this._backend ? this._backend.frost() : null
     );
+  }
 
+  _risks(language, data = this._riskData()) {
     const frostLabels = [
       ["mdi:shield-check-outline", "risk_none"],
       ["mdi:snowflake-thermometer", "risk_low"],
@@ -2073,10 +2093,6 @@ export class WeatherCentralCard extends HTMLElement {
             : tr(language, "risk_low");
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:shield-alert-outline"></ha-icon>
-        ${esc(tr(language, "view_risks"))}
-      </div>
       <div class="risk-grid">
         <div class="risk-card" style="background:${this._tint(frostStyle.tint)}"${data.frost.entityId ? ` data-more-info="${esc(data.frost.entityId)}"` : ""}>
           <ha-icon class="risk-icon" icon="${frostInfo[0]}" style="${frostColor}"></ha-icon>
@@ -2397,10 +2413,6 @@ export class WeatherCentralCard extends HTMLElement {
 
     return `
       <div class="module-tint" style="background:${this._tint(alertTint(data), "transparent")};border-radius:12px;padding:2px">
-      <div class="section-title">
-        <ha-icon icon="mdi:hazard-lights"></ha-icon>
-        ${esc(tr(language, "view_alerts"))}
-      </div>
       <div class="forecast-sub" style="margin-bottom:10px">
         ${data.warnings} ${esc(tr(language, "warnings"))} ·
         ${data.messagesCount} ${esc(tr(language, "messages"))}
@@ -2414,14 +2426,8 @@ export class WeatherCentralCard extends HTMLElement {
     `;
   }
 
-  _airQuality(language) {
-    const data = getAirQualityData(
-      this._hass,
-      this._config
-    );
-
-    const aqi = data.aqi;
-    const info = !Number.isFinite(aqi)
+  _aqiInfo(aqi, language) {
+    return !Number.isFinite(aqi)
       ? [tr(language, "missing"), "#78909c"]
       : aqi <= 50
         ? [tr(language, "aqi_good"), "#43a047"]
@@ -2434,6 +2440,16 @@ export class WeatherCentralCard extends HTMLElement {
               : aqi <= 300
                 ? [tr(language, "aqi_very_unhealthy"), "#8e24aa"]
                 : [tr(language, "aqi_hazardous"), "#7f1d1d"];
+  }
+
+  _airQuality(language) {
+    const data = getAirQualityData(
+      this._hass,
+      this._config
+    );
+
+    const aqi = data.aqi;
+    const info = this._aqiInfo(aqi, language);
 
     const pollutantName = (value) => {
       const map = {
@@ -2460,10 +2476,6 @@ export class WeatherCentralCard extends HTMLElement {
 
     return `
       <div class="module-tint" style="background:${this._tint(aqiTint(aqi), "transparent")};border-radius:12px;padding:2px">
-      <div class="section-title">
-        <ha-icon icon="mdi:air-filter"></ha-icon>
-        ${esc(tr(language, "view_air_quality"))}
-      </div>
       <div class="aqi-hero"${data.entities.aqi ? ` data-more-info="${esc(data.entities.aqi)}"` : ""}>
         <div>
           <div class="aqi-number" style="color:${info[1]}">${Number.isFinite(aqi) ? Math.round(aqi) : "–"}</div>
@@ -2525,10 +2537,6 @@ export class WeatherCentralCard extends HTMLElement {
     `).join("");
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:compare-horizontal"></ha-icon>
-        ${esc(tr(language, "view_comparison"))}
-      </div>
       ${consensus.length ? `<div class="consensus-row">${consensus.join("")}</div>` : ""}
       <div class="comparison-wrap">
       <table class="comparison">
@@ -2605,10 +2613,6 @@ export class WeatherCentralCard extends HTMLElement {
     }).join("");
 
     return `
-      <div class="section-title">
-        <ha-icon icon="mdi:stethoscope"></ha-icon>
-        ${esc(tr(language, "view_diagnostics"))}
-      </div>
       <div class="secondary" style="margin-bottom:8px">
         ${esc(tr(language, "data_coverage"))}: <b>${available}/${PARAMS.length}</b>
         · ${esc(provider.label)} · ${VERSION}<br>${esc(tr(language,"diagnostics_usable"))}: <b>${usable}/${PARAMS.length}</b>
@@ -2620,10 +2624,9 @@ export class WeatherCentralCard extends HTMLElement {
 
   _trafficWeather(language) {
     const r=this._traffic;
-    const header=`<div class="section-title"><ha-icon icon="mdi:road-variant"></ha-icon>${esc(tr(language,"view_traffic_weather"))}</div>`;
     if(r.status!=="ready" || !r.stations.length) {
       const key=r.status==="error"?"traffic_registry_error":r.status==="ready"?"traffic_no_stations":"traffic_loading";
-      return header+`<div class="empty">${esc(tr(language,key))}</div>`;
+      return `<div class="empty">${esc(tr(language,key))}</div>`;
     }
     const locale=language==="sv"?"sv-SE":"en-GB";
     const fmtTime=t=>t===null||!Number.isFinite(t)?"–":new Date(t).toLocaleString(locale,{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
@@ -2685,7 +2688,132 @@ export class WeatherCentralCard extends HTMLElement {
       const secondTime=t.basis==="measurement"&&s.fields.modified_time?`<div class="traffic-meta" data-more-info="${esc(s.fields.modified_time)}">${esc(tr(language,"traffic_modified"))}: ${esc(fmtTime(t.modified))}</div>`:"";
       return `<div class="traffic-station"><div class="traffic-station-name"><span>${esc(s.name)}</span><div class="traffic-station-tools"><span class="traffic-meta" title="${esc(tr(language,timeKey))}" ${timeEntity?`data-more-info="${esc(timeEntity)}"`:""}>${dot}${esc(timeText)}</span>${toggle}</div></div><div class="traffic-grid">${tiles}</div>${secondTime}${panel}</div>`;
     }).join("");
-    return header+stations+`<div class="traffic-attribution">Data provided by Trafikverket</div>`;
+    return stations+`<div class="traffic-attribution">Data provided by Trafikverket</div>`;
+  }
+
+  _headerSummary(view, language, riskData) {
+    const t = key => tr(language, key);
+    const item = (text, color = "", status = null) => ({ text, color, status });
+    const text = value => value ? [item(value)] : [];
+    const reading = (param, r) => Number.isFinite(r?.value)
+      ? item(this._formatReading(param, r, language), "", r.freshness?.status)
+      : null;
+    const seriesRange = (series, daily = false) => {
+      const entries = daily ? (series?.forecast || []).slice(0, 7) : (series?.forecast || []);
+      const values = entries.flatMap(e => daily ? [e.temperature, e.templow] : [e.temperature]);
+      const range = formatRange(values, "°C");
+      return range ? [item(range, "", series?.freshness?.status)] : [];
+    };
+
+    switch (view) {
+      case "temperature":
+      case "precipitation":
+        return seriesRange(this._hourlySeries());
+      case "forecast":
+        return seriesRange(this._forecast.get("daily"), true);
+      case "wind": {
+        const wind = this._resolver.resolve("wind_speed");
+        const bearing = this._resolver.resolve("wind_bearing");
+        const values = [];
+        if (Number.isFinite(bearing?.value)) values.push(item(windDirection(bearing.value, language), "", bearing.freshness?.status));
+        if (Number.isFinite(wind?.value)) values.push(reading("wind_speed", wind));
+        return values;
+      }
+      case "pressure": {
+        const pressure = this._resolver.resolve("pressure");
+        const result = reading("pressure", pressure);
+        if (!result) return [];
+        const forecast = (this._hourlySeries()?.forecast || []).map(e => e.pressure).filter(Number.isFinite);
+        if (forecast.length > 1) {
+          const delta = forecast.at(-1) - forecast[0];
+          result.text += delta >= 1 ? " ↗" : delta <= -1 ? " ↘" : " →";
+        }
+        return [result];
+      }
+      case "sky": {
+        const data = getSkyData(this._hass, this._config);
+        const values = [];
+        if (Number.isFinite(data.uv?.value)) values.push(item("UV " + formatValue(data.uv.value, 1), uvVisual(data.uv.value).color, data.uv.freshness?.status));
+        if (Number.isFinite(data.aurora?.value)) values.push(item(t("aurora") + " " + Math.round(data.aurora.value) + " %", auroraVisual(data.aurora.value).color, data.aurora.freshness?.status));
+        if (!values.length && ["above_horizon", "below_horizon"].includes(data.sun?.state)) values.push(item(t("sun") + " · " + t(data.sun.state === "above_horizon" ? "sun_up" : "sun_down")));
+        return values;
+      }
+      case "risks": {
+        const { frost, fire, thunder } = riskData || this._riskData();
+        const frostKeys = ["risk_none", "risk_low", "risk_elevated", "risk_high", "risk_very_high"];
+        const frostKnown = frost.available && Number.isInteger(frost.level) && frostKeys[frost.level];
+        const entries = [];
+        if (frostKnown && frost.level > 0) entries.push(item(t("frost_ice") + " · " + t(frostKeys[frost.level]), frostVisual(frost.level).color, frost.freshness?.status));
+        if (thunder.available && thunder.active) {
+          const severity = thunder.value >= 70 ? ["risk_high", "#e53935"] : thunder.value >= 40 ? ["risk_elevated", "#fb8c00"] : ["risk_low", "#f9a825"];
+          entries.push(item(t("thunder") + " · " + t(severity[0]), severity[1], thunder.freshness?.status));
+        }
+        if (fire.available && Number.isFinite(fire.index) && fire.index >= 5) {
+          const info = this._fireInfo(fire.index, language);
+          entries.push(item(t("fire_risk") + " · " + info.level, info.color, fire.freshness?.status));
+        }
+        // Never imply all risks are known if any source is missing.
+        if (entries.length) return entries;
+        if (frostKnown && thunder.available && fire.available && Number.isFinite(fire.index)) return [item(t("header_low_risk"), "#43a047", ["stale", "unknown", "aging", "fresh"].find(status => [frost, thunder, fire].some(r => (r.freshness?.status || "unknown") === status)))];
+        if (frostKnown) return [item(t("frost_ice") + " · " + t(frostKeys[frost.level]), frostVisual(frost.level).color, frost.freshness?.status)];
+        return text(t("missing"));
+      }
+      case "alerts": {
+        const data = getAlertsData(this._hass, this._config);
+        if (!data.available) return [];
+        const color = ["RED", "RÖD"].includes(data.severity) ? "#e53935" : data.severity === "ORANGE" ? "#fb8c00" : "#f9a825";
+        if (data.warnings > 0) return [item(data.warnings + " " + t("warnings"), color, data.freshness?.status)];
+        if (data.messagesCount > 0) return [item(data.messagesCount + " " + t("messages"), "", data.freshness?.status)];
+        return [item(t("no_active_alerts"), "#43a047", data.freshness?.status)];
+      }
+      case "air_quality": {
+        const data = getAirQualityData(this._hass, this._config);
+        const [label, color] = this._aqiInfo(data.aqi, language);
+        return Number.isFinite(data.aqi) ? [item("AQI " + Math.round(data.aqi) + " · " + label, color, data.freshness?.status)] : [];
+      }
+      case "comparison": {
+        const data = this._backend ? this._backend.comparison() : getComparisonData(this._hass, this._config);
+        const values = [];
+        if (Number.isFinite(data.consensus.temperature?.value)) values.push(item(formatValue(data.consensus.temperature.value, 1) + " °C", "", data.consensus.temperature.freshness?.status));
+        if (Number.isFinite(data.consensus.wind?.value)) values.push(item(formatValue(data.consensus.wind.value, 1) + " m/s", "", data.consensus.wind.freshness?.status));
+        return values.length ? values : text(data.providers.length ? data.providers.length + " " + t("header_sources") : "");
+      }
+      case "diagnostics": {
+        const resolved = PARAMS.map(p => this._resolver.resolve(p));
+        const usable = resolved.filter(r => r && ["fresh", "aging"].includes(r.freshness?.status)).length;
+        return [item(usable + "/" + PARAMS.length + " " + t("header_usable"), usable === PARAMS.length ? "#43a047" : "#f9a825")];
+      }
+      case "traffic_weather": {
+        if (this._traffic.status !== "ready") return text(t(this._traffic.status === "error" ? "traffic_registry_error" : "traffic_loading"));
+        const stations = this._traffic.stations;
+        if (!stations.length) return text(t("traffic_no_stations"));
+        const values = stations.map(s => {
+          const state = trafficState(this._hass, s.fields.road_temp);
+          return state && String(state.state).trim() ? temperatureC(Number(state.state), state.attributes?.unit_of_measurement) : null;
+        });
+        const range = formatRange(values, "°C", 1);
+        const statuses = stations.map(s => readTimes(s, this._hass).status);
+        const status = ["stale", "unknown", "aging", "fresh"].find(s => statuses.includes(s));
+        return [item(stations.length + " " + t("header_stations")), ...(range ? [item(range, values.some(v => Number.isFinite(v) && v >= 0 && v <= 0.5) ? "#f9a825" : "", status)] : [])];
+      }
+      default: return [];
+    }
+  }
+
+  _cardHeader(view, language, riskData) {
+    const title = tr(language, "view_" + view);
+    const summary = this._headerSummary(view, language, riskData);
+    const values = (summary.length ? summary : [{ text: tr(language, "missing") }]).map(({text, color, status}) => {
+      const dot = this._config.show_freshness !== false && ["fresh", "aging", "stale", "unknown"].includes(status)
+        ? `<span class="dot ${status}" title="${esc(tr(language, status))}"></span>` : "";
+      return `<span class="card-toggle-value"${color ? ` style="color:${color}"` : ""}>${dot}<span>${esc(text)}</span></span>`;
+    }).join("");
+    return `<button type="button" class="card-toggle" data-card-toggle aria-expanded="${this._expanded}" aria-controls="card-details">
+      <ha-icon class="card-toggle-icon" icon="${VIEW_ICONS[view]}" aria-hidden="true"></ha-icon>
+      <span class="card-toggle-label">${esc(title)}</span>
+      <span class="card-toggle-values">${values}</span>
+      <ha-icon class="card-chevron" icon="mdi:chevron-down" aria-hidden="true"></ha-icon>
+    </button>`;
   }
 
   _render() {
@@ -2697,21 +2825,29 @@ export class WeatherCentralCard extends HTMLElement {
     const language = languageFor(this._hass);
     const view = this._config.view || "overview";
 
-    let body;
+    let body = "";
+    const expandable = collapsible(view);
+    const riskData = view === "risks" ? this._riskData() : null;
 
-    if (view === "traffic_weather") body = this._trafficWeather(language);
-    else if (view === "temperature") body = this._temperatureForecast(language);
-    else if (view === "precipitation") body = this._precipitationForecast(language);
-    else if (view === "forecast") body = this._dailyForecast(language);
-    else if (view === "wind") body = this._wind(language);
-    else if (view === "pressure") body = this._pressure(language);
-    else if (view === "sky") body = this._sky(language);
-    else if (view === "risks") body = this._risks(language);
-    else if (view === "alerts") body = this._alerts(language);
-    else if (view === "air_quality") body = this._airQuality(language);
-    else if (view === "comparison") body = this._comparison(language);
-    else if (view === "diagnostics") body = this._diagnostics(language);
-    else body = this._overview(language);
+    if (!expandable || this._expanded) {
+      if (view === "traffic_weather") body = this._trafficWeather(language);
+      else if (view === "temperature") body = this._temperatureForecast(language);
+      else if (view === "precipitation") body = this._precipitationForecast(language);
+      else if (view === "forecast") body = this._dailyForecast(language);
+      else if (view === "wind") body = this._wind(language);
+      else if (view === "pressure") body = this._pressure(language);
+      else if (view === "sky") body = this._sky(language);
+      else if (view === "risks") body = this._risks(language, riskData);
+      else if (view === "alerts") body = this._alerts(language);
+      else if (view === "air_quality") body = this._airQuality(language);
+      else if (view === "comparison") body = this._comparison(language);
+      else if (view === "diagnostics") body = this._diagnostics(language);
+      else body = this._overview(language);
+    }
+    if (expandable) {
+      body = this._cardHeader(view, language, riskData)
+        + `<div class="card-details" id="card-details" ${this._expanded ? "" : "hidden"}>${body}</div>`;
+    }
 
     this.style.removeProperty("display");
 
@@ -2734,8 +2870,10 @@ export class WeatherCentralCard extends HTMLElement {
     }
 
     const previousImages=new Map([...this.shadowRoot.querySelectorAll("img[data-traffic-image]")].map(img=>[img.dataset.trafficImage,img]));
+    const restoreHeaderFocus = this.shadowRoot.activeElement?.hasAttribute("data-card-toggle");
     this.shadowRoot.innerHTML =
-      `<style>${CSS}</style><ha-card style="${cardStyle}">${body}</ha-card>`;
+      `<style>${CSS}</style><ha-card class="${expandable ? "expandable" : ""}" style="${cardStyle}">${body}</ha-card>`;
+    if (restoreHeaderFocus) this.shadowRoot.querySelector("[data-card-toggle]")?.focus({ preventScroll: true });
     for(const img of this.shadowRoot.querySelectorAll("img[data-traffic-image]")){
       const old=previousImages.get(img.dataset.trafficImage);
       const error=img.nextElementSibling;

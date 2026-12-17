@@ -235,5 +235,12 @@
   "provider_status_stale": "Gammal data",
   "provider_status_no_data": "Ingen data",
   "provider_status_unknown": "Okänd",
-  "diagnostics_usable": "Aktuella eller åldrande värden"
+  "diagnostics_usable": "Aktuella eller åldrande värden",
+  "editor_start_expanded": "Starta expanderat",
+  "editor_remember_expanded": "Kom ihåg öppet/stängt läge",
+  "editor_expansion_hint": "Kollapsat som standard. Om läget sparas har det företräde framför valt startläge i den här webbläsaren.",
+  "header_low_risk": "Låg risk",
+  "header_sources": "källor",
+  "header_stations": "stationer",
+  "header_usable": "användbara"
 }
