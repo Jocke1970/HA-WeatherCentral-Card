@@ -81,3 +81,7 @@ Implemented views: `overview`, `temperature`, `precipitation` (12-hour forecast 
 Cycling weather stays outside Weather Central Card because it consumes weather data rather than supplying weather data.
 ## Dev card bridge
 `data_mode: backend` selects the backend-only weather reader for current values, forecasts, frost and comparison. Existing config defaults to legacy. The bridge only maps data shapes and renders summary facts; it does not calculate frost or consensus. Other optional extra adapters are unchanged and will be reviewed separately.
+
+## Compact view presentation (2026.12.0b7)
+
+All non-overview views expose a native button header with an accessible expanded state and current summary from their existing readers. The details are rendered only while expanded; subscriptions and reader updates continue while collapsed. Expansion state is per instance, survives HA state updates, and can optionally be stored per dashboard path and card configuration (or explicit expansion_id) in browser localStorage. The overview ignores expansion settings. Storage errors fall back to the configured default. No backend contract changes.

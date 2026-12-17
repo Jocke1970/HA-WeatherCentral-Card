@@ -235,5 +235,12 @@
   "provider_status_stale": "Stale data",
   "provider_status_no_data": "No data",
   "provider_status_unknown": "Unknown",
-  "diagnostics_usable": "Fresh or aging values"
+  "diagnostics_usable": "Fresh or aging values",
+  "editor_start_expanded": "Start expanded",
+  "editor_remember_expanded": "Remember open/closed state",
+  "editor_expansion_hint": "Collapsed by default. Remembering the state overrides the selected start position in this browser.",
+  "header_low_risk": "Low risk",
+  "header_sources": "sources",
+  "header_stations": "stations",
+  "header_usable": "usable"
 }

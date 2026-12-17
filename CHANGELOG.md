@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.0b7
+
+- Compact expandable headers with live, right-aligned summaries for all non-overview views.
+- Collapsed by default; per-card start position and optional browser-local state persistence in visual editor and YAML.
+- The entire accessible header toggles details; existing graphs, tables, more-info and camera controls remain in expanded views.
+- Risk and alert severity remains visible while collapsed, independently of dynamic backgrounds.
+- Collapsed cards do not render detail charts or request camera images.
+- No backend or YAML migration required. Live Home Assistant visual verification pending.
+
 ## 2026.12.0b6
 
 - Stronger severity colors in compact Frost & ice tiles, including red icon and label for high risk.

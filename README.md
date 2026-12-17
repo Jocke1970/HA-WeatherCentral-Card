@@ -2,11 +2,11 @@
 
 Home Assistant Lovelace weather card with multiple views, source provenance and freshness indicators.
 
-**2026.12.0b6 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
+**2026.12.0b7 — experimental card beta with [HA-WeatherCentral](https://github.com/Jocke1970/HA-WeatherCentral).** Main remains at the initial beta.
 
 ## Install / update
 
-In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b6`. Install WeatherCentral Integration `2026.12.0b1` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
+In HACS install Weather Central Card as a Dashboard custom repository (if not already installed), enable pre-releases and select `2026.12.0b7`. Install WeatherCentral Integration `2026.12.0b3` separately for Python mode; restart HA after installing the integration. Refresh the browser after the card update.
 
 Existing cards without `data_mode` retain their existing legacy configuration. Create a separate test card before changing production dashboards.
 
@@ -23,6 +23,22 @@ Choose **WeatherCentral (Python)** in the visual editor. The integration owns we
 `overview`, `temperature`, `precipitation` (12-hour forecast), `forecast`, `wind`, `pressure`, `sky`, `risks`, `alerts`, `air_quality`, `comparison`, `diagnostics`.
 
 The card consumes backend current values, forecasts, frost risk and comparison/consensus. Sky, fire and thunder risk, alerts and air quality retain existing optional external adapters. Their entities can still be selected in the editor.
+
+## Compact, expandable views (2026.12.0b7)
+
+Every view except `overview` starts collapsed with a live, right-aligned summary. Click or keyboard-activate the entire header to open the existing details. Risk and alert severity colors remain visible when dynamic backgrounds are disabled. The overview is always expanded.
+
+In each card's visual editor, use **Start expanded** and optionally **Remember open/closed state**. For YAML:
+
+```yaml
+type: custom:weather-central-card
+data_mode: backend
+view: risks
+start_expanded: false        # default
+remember_expanded: false     # default
+```
+
+Set `start_expanded: true` on any view to open it by default. With `remember_expanded: true`, the last user-selected state takes precedence on that browser and dashboard page. Identical configurations on one page share the stored state; optionally specify a unique `expansion_id` per card to distinguish them. Browser storage is optional and a blocked store falls back to the configured default. A collapsed card does not render detailed charts, tables or camera images, but continues to receive weather updates for its summary. No backend changes or YAML migration required.
 
 ## Legacy mode and rollback
 
